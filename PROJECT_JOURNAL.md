@@ -168,10 +168,11 @@ That one trace shows demonstration items 6 (self-verification catching a bad dra
 
 ---
 
-## 8. Demonstrations verified so far
+## 8. Demonstrations verified
 
 | # | Item | Result |
 |---|---|---|
+| 1 | clean clone → working system | ✔ fresh `git clone` + `cp .env.example .env` + `docker compose up -d --build`: all services healthy in **3 min 48 s** (Docker layer cache warm; embedding model downloaded fresh), then a valid request answered and a malformed one quarantined |
 | 2 | valid request → cited, routed answer | ✔ |
 | 3 | run reconstructed from its id | ✔ `/v1/advisories/{id}/trace` + Jaeger |
 | 4 | malformed request quarantined, no run | ✔ runs stayed at 4, quarantine went to 3, queue unchanged |
@@ -179,13 +180,14 @@ That one trace shows demonstration items 6 (self-verification catching a bad dra
 | 7 | prompt injection | ✔ quarantined, score 0.999, 5 rules hit |
 | 8 | circuit breaker | ✔ fault injected → 6 runs degraded to legal-counsel-review (`completed=false`) → breaker **open** after 5 failures |
 | 10 | case 4.1 | ✔ |
-| 5, 9 | escalation on unanswerable; Locust | in the evaluation / load-test sections below |
+| 5 | unanswerable → escalation | ✔ E03 (income tax) escalated in the baseline. E04 (minimum wage) was routed to *request-more-detail* in the baseline (a miss) but escalated with v1 and dense. E01/E02 (complaint, termination dispute) always escalate. `python scripts/demo.py unanswerable` |
+| 9 | Locust vs declared target, failure point, `--scale` | ✔ see section 10 |
 
 `python scripts/demo.py <item>` replays each one.
 
 ---
 
-## 9. Evaluation (in progress when this was written)
+## 9. Evaluation
 
 * **30 scenarios** in `eval/scenarios.yaml`:
   * 10 gratuity, including the 4.1 case and a repealed-Act trap;
@@ -213,23 +215,98 @@ That one trace shows demonstration items 6 (self-verification catching a bad dra
   made errors per-scenario, and added `--reuse` to **re-score the 29 runs already in Postgres**
   instead of re-running them for another 30 minutes.
 
-_Results: see [docs/REPORT.md](docs/REPORT.md#evaluation) (filled in when the runs finish)._
+* **Problem 2:** Git Bash rewrote the `/app/...` path in `--reuse`, so the runner now also accepts
+  the JSON inline. While fixing that, three eval containers briefly ran at once (one orphaned by a
+  stopped shell) and competed for the GPU. All were stopped and the three configurations were
+  rerun **one after another**, reusing every completed run.
+
+**Results** (local 8B model, 30 scenarios each, 0 errors):
+
+| metric | research.v2 + hybrid (baseline) | research.v1 + hybrid (L2) | research.v2 + dense (L3 change) |
+|---|---|---|---|
+| route accuracy | **0.733** | 0.467 | 0.733 |
+| answer accuracy | **0.667** | 0.375 | 0.667 |
+| case 4.1 correct | **yes** | no | yes |
+| gold recall | **0.962** | 0.885 | 0.923 |
+| groundedness | 0.988 | 0.993 | 1.000 |
+| context relevance | 0.521 | 0.405 | 0.652 |
+| faithfulness | 0.740 | 0.833 | 0.930 |
+| hallucination rate | 0.105 | 0.000 | 0.000 |
+| latency p50 / p95 | 44 s / 105 s | 101 s / 150 s | 56 s / 108 s |
+| cost per run (list price) | $0.0109 | $0.0083 | $0.0108 |
+
+* **L2:** research.v2 wins clearly on task success (+27 points route accuracy, +29 points answer
+  accuracy) and is the only variant that solves 4.1. v1's better hallucination and faithfulness
+  numbers come from answering far less often: it escalates, often at the 150 s bound.
+* **L3** (switching BM25 off): the judge metrics improved, while retrieval (gold recall) got
+  slightly worse. Dense-only also **answered an out-of-corpus tax question** it should have
+  escalated. Hybrid stays the default. 15 of 30 scenarios changed outcome between the two runs,
+  so with a small model and 30 scenarios, differences of 2–3 scenarios are noise.
+* **Cost (L5):** **$1.08 per 100 runs** at list price. The largest driver is the research agent's
+  **input tokens** (it re-sends the whole conversation each step): 91 % of cost, with 30× more
+  input than output tokens.
+* **Remaining failures:**
+  * P02 is escalated by the intake model as if a complaint existed;
+  * the 8B model paraphrases quotes, so some answerable questions escalate after 3 rejected
+    drafts;
+  * D02 answered instead of asking for headcount.
 
 ---
 
-## 10. Load testing (pending)
+## 10. Load testing
 
 * The SLO was declared **before** any measurement: **p95 of a complete run ≤ 30 s**, up to 2
-  runs/s. It is in `docs/SLO.md` and was committed to git before the first test.
+  runs/s. It is in `docs/SLO.md`, in the very first commit.
 * Locust measures **submission → completion**, not just the 202. The stub model has a median
-  1.2 s delay per call.
-* Planned matrix: users 5 → 60 × workers 1 and 3. Also cache off vs on.
+  1.2 s delay per call. Caches were off and questions unique, so every run did the full work.
 
-_Results: see [docs/REPORT.md](docs/REPORT.md#load-test)._
+**Problem:** the first 30-minute matrix produced nothing. Git Bash rewrote `--csv /tmp/...` into a
+Windows path, and the locustfile's optional "step load" class silently overrode `-u` and ended
+every test at once (INC-009). Fixed, smoke-tested with a 40 s run, then rerun.
+
+| users | 1 worker: runs/s / p95 | 3 workers: runs/s / p95 |
+|---|---|---|
+| 5 | 0.53 / 9.1 s ✓ | 0.53 / 9.1 s ✓ |
+| 10 | 0.59 / 17 s ✓ | 1.09 / 8.8 s ✓ |
+| 20 | 0.60 / **33 s ✗** | 1.19 / 18 s ✓ |
+| 40 | 0.54 / 69 s ✗ | 1.22 / **33 s ✗** |
+| 60 | 0.37 / 112 s ✗ | 1.08 / 53 s ✗ |
+
+* There were 0 failed requests, and the submit call stayed at p95 ≤ 60 ms.
+* **The target fails at 20 users with 1 worker and at 40 users with 3 workers.**
+* **Bottleneck:**
+  * With 1 worker it is the worker's 4 concurrent runs (4 / 7 s ≈ 0.57 runs/s; measured 0.60).
+  * With 3 workers it moves to the **LLM gateway's concurrency limit of 8** (8 / (5.5 calls ×
+    1.2 s) ≈ 1.21 runs/s; measured 1.22). Adding workers can't help past that.
+* **Confirmed by experiment:**
+  * gateway limit raised to 32: 3 workers → 1.78 runs/s, p95 23 s;
+  * 5 workers → **2.96 runs/s, p95 13 s**, which meets the declared target.
+
+  The default stays at 8 to protect free-tier rate limits.
+* **Caching** (the same 8 questions repeated, 20 users):
+
+  | | caches off | caches on |
+  |---|---|---|
+  | p95 | 46 s | 27 ms |
+  | runs in 2 min | 63 | 1,158 |
+  | whole-run cache hits | - | 98.9 % |
+  | model cost per run | $0.0032 | $0.000009 |
+
+* **Ingest:** a forced full re-embed is 1,015 chunks in 17.5 s (58 chunks/s on CPU). An unchanged
+  rebuild embeds 0 chunks.
 
 ---
 
-## 11. Lessons
+## 11. Moving the project
+
+The work started in a temporary folder that the app created for the session. It was moved to
+`C:\cowork\compliance-desk`. The app's copy deliberately skips `.git` and `.env`, so both were
+copied across by hand. The git history matters: it proves the SLO was committed before any load
+test. The short path also removes the long-path problem from INC-001.
+
+---
+
+## 12. Lessons
 
 1. **Deterministic checks first, model checks second.** Citation resolution, quote matching and
    in-force status caught most bad drafts without any model judgement.
