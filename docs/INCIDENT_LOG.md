@@ -13,6 +13,7 @@ are listed in the order they occurred. Times are IST.
 | INC-006 | 22 Oct 19:10 | Medium (wrong behaviour, safe) | research ↔ verifier | revise loop oscillated between two correct citations |
 | INC-007 | 22 Oct 18:41 | Medium (caught in test) | guardrails | escalation rule missed a complaint, and a draft fix over-triggered |
 | INC-008 | 22 Oct 19:19 | Medium (lost 30 min of eval) | eval runner / quality | eval crashed at scenario 29 of 30 and wrote no results |
+| INC-009 | 22 Oct 20:15 | Low (lost 30 min) | load test | Windows path rewriting + Locust shape class made every run empty |
 
 ---
 
@@ -104,3 +105,17 @@ are listed in the order they occurred. Times are IST.
   (`runs WHERE client_id='eval-v2_hybrid'`) and not re-executed.
 * **Lesson.** Batch jobs that cost real time must persist or tolerate per-item failure. The audit
   trail in Postgres made recovery possible.
+
+### INC-009: First load-test matrix produced no data (30 minutes lost)
+* **Symptom.** All 10 Locust runs ended at once. The logs showed
+  `PermissionError: [Errno 13] Permission denied: 'C:'`. The first fix then produced runs with
+  0 requests.
+* **Cause 1.** Git Bash on Windows rewrites arguments that look like POSIX paths. `--csv /tmp/w1_u5`
+  reached the container as `C:/Users/.../tmp/w1_u5`. (The same mechanism broke `--reuse /app/...`
+  in the evaluation runner.)
+* **Cause 2.** Locust uses *any* `LoadTestShape` class defined in the locustfile, ignoring `-u/-r`.
+  Our opt-in step shape returned `None` when not enabled, which ends the test immediately.
+* **Fix.** `export MSYS_NO_PATHCONV=1` in `scripts/loadtest.sh`; the printed summary is the record
+  (no CSV path); the step shape class is only defined when `LOCUST_STEP=1`. A 40 s smoke run was
+  added before the full matrix.
+* **Lesson.** Smoke-test a long batch with one short iteration first.

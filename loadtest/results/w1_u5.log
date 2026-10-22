@@ -1,0 +1,34 @@
+ Container compliance-desk-retriever-1 Running 
+ Container compliance-desk-api-1 Running 
+ Container compliance-desk-redis-1 Running 
+ Container compliance-desk-postgres-1 Running 
+ Container compliance-desk-ingest-1 Starting 
+ Container compliance-desk-ingest-1 Started 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-ingest-1 Waiting 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-ingest-1 Exited 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-api-1 Waiting 
+ Container compliance-desk-api-1 Healthy 
+ Container locust_w1_u5 Creating 
+ Container locust_w1_u5 Created 
+[2026-10-22 14:42:38,808] b9d5d1fcec52/INFO/locust.main: Starting Locust 2.32.4
+Traceback (most recent call last):
+  File "/opt/venv/bin/locust", line 8, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/opt/venv/lib/python3.11/site-packages/locust/main.py", line 484, in main
+    os.makedirs(base_csv_dir)
+  File "<frozen os>", line 215, in makedirs
+  File "<frozen os>", line 215, in makedirs
+  File "<frozen os>", line 215, in makedirs
+  [Previous line repeated 2 more times]
+  File "<frozen os>", line 225, in makedirs
+PermissionError: [Errno 13] Permission denied: 'C:'
+

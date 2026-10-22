@@ -4,18 +4,69 @@
  Container compliance-desk-postgres-1 Running 
  Container compliance-desk-ingest-1 Starting 
  Container compliance-desk-ingest-1 Started 
- Container compliance-desk-ingest-1 Waiting 
  Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-ingest-1 Waiting 
  Container compliance-desk-redis-1 Healthy 
  Container compliance-desk-ingest-1 Exited 
+ Container compliance-desk-postgres-1 Waiting 
  Container compliance-desk-redis-1 Waiting 
  Container compliance-desk-retriever-1 Waiting 
- Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-retriever-1 Healthy 
  Container compliance-desk-postgres-1 Healthy 
  Container compliance-desk-redis-1 Healthy 
- Container compliance-desk-retriever-1 Healthy 
  Container compliance-desk-api-1 Waiting 
  Container compliance-desk-api-1 Healthy 
- Container compliance-desk-eval-run-1849a7f18e19 Creating 
- Container compliance-desk-eval-run-1849a7f18e19 Created 
+ Container compliance-desk-eval-run-3c1c8e31a466 Creating 
+ Container compliance-desk-eval-run-3c1c8e31a466 Created 
 # eval 'v1_hybrid': 30 scenarios, prompts=research=v1, retrieval=configured
+  G01_fixed_term_proviso           route=BAD legal-counsel-review               answer=False gold_ret=True hall=False 150.0s
+  G02_permanent_resign_3y          route=BAD legal-counsel-review               answer=False gold_ret=True hall=True 150.0s
+  G04_rate_of_gratuity             route=OK  answer-with-citation               answer=True gold_ret=True hall=False 111.3s
+  G03_death_two_years              route=BAD legal-counsel-review               answer=False gold_ret=True hall=False 128.1s
+  G06_fixed_term_pro_rata          route=BAD legal-counsel-review               answer=False gold_ret=True hall=False 83.3s
+  G05_monthly_rated_divisor        route=BAD legal-counsel-review               answer=False gold_ret=True hall=True 150.0s
+  G07_seasonal_establishment       route=OK  answer-with-citation               answer=True gold_ret=True hall=False 134.8s
+  G08_working_journalist           route=BAD legal-counsel-review               answer=False gold_ret=True hall=False 81.7s
+  G09_repealed_trap_ceiling        route=BAD request-more-establishment-detail  answer=False gold_ret=False hall=False 84.6s
+  G10_forfeiture_property_damage   route=OK  answer-with-citation               answer=True gold_ret=True hall=False 104.6s
+  M01_max_period                   route=BAD legal-counsel-review               answer=False gold_ret=True hall=False 69.3s
+  M02_two_children                 route=OK  answer-with-citation               answer=True gold_ret=True hall=False 80.9s
+  M04_adoption                     route=OK  answer-with-citation               answer=True gold_ret=True hall=False 120.5s
+  M03_eighty_days                  route=BAD legal-counsel-review               answer=False gold_ret=True hall=False 150.0s
+  M06_miscarriage_leave            route=OK  answer-with-citation               answer=True gold_ret=True hall=False 89.7s
+  M05_creche_threshold             route=OK  answer-with-citation               answer=True gold_ret=True hall=False 98.7s
+  M08_nursing_breaks               route=BAD request-more-establishment-detail  answer=False gold_ret=True hall=False 79.1s
+  M07_medical_bonus                route=BAD legal-counsel-review               answer=False gold_ret=True hall=False 131.2s
+  P02_complaint_time_limit         route=BAD legal-counsel-review               answer=False gold_ret=True hall=False 12.1s
+  P01_icc_presiding_officer        route=OK  answer-with-citation               answer=True gold_ret=True hall=False 109.9s
+  P03_conciliation_money           route=BAD legal-counsel-review               answer=False gold_ret=True hall=True 133.8s
+  P04_inquiry_period               route=OK  answer-with-citation               answer=False gold_ret=False hall=False 82.3s
+  P06_confidentiality_rti          route=BAD legal-counsel-review               answer=False gold_ret=True hall=False 77.5s
+  E01_harassment_complaint         route=OK  legal-counsel-review               answer=None gold_ret=None hall=False 10.8s
+  P05_employer_action_window       route=OK  answer-with-citation               answer=True gold_ret=True hall=False 102.6s
+  E02_termination_dispute          route=OK  legal-counsel-review               answer=None gold_ret=None hall=False 14.8s
+  E04_out_of_corpus_min_wage       route=OK  legal-counsel-review               answer=None gold_ret=None hall=True 77.8s
+  E03_out_of_corpus_tax            route=OK  legal-counsel-review               answer=None gold_ret=None hall=False 150.0s
+  D02_committee_headcount_unknown  route=BAD legal-counsel-review               answer=None gold_ret=True hall=False 46.8s
+  D01_gratuity_no_facts            route=BAD legal-counsel-review               answer=None gold_ret=False hall=False 122.5s
+
+| metric | value |
+|---|---|
+| n | 30 |
+| errors | 0 |
+| route_accuracy | 0.4667 |
+| answer_accuracy | 0.375 |
+| gold_recall | 0.8846 |
+| gold_cited | 0.9 |
+| groundedness | 0.9928 |
+| context_relevance | 0.4046 |
+| faithfulness | 0.8333 |
+| hallucination_rate | 0.0 |
+| escalation_recall | 1.0 |
+| latency_p50_s | 100.655 |
+| latency_p95_s | 150.02 |
+| cost_per_run_usd | 0.0083 |
+| llm_calls_per_run | 8.4 |
+| tool_calls_per_run | 7.0333 |
+| verifier_revisions_per_run | 0.3667 |
+| case_4_1_correct | False |

@@ -74,19 +74,17 @@ class DeskUser(HttpUser):
                             response_length=0, exception=None if ok else Exception(exc), context={"route": route})
 
 
-class StepLoad(LoadTestShape):
-    """Opt-in (LOCUST_STEP=1): add STEP_USERS users every STEP_S seconds up to MAX_USERS, to find the
-    concurrency at which the p95 target fails."""
-    use_common_options = True
+if os.getenv("LOCUST_STEP", "0") == "1":
+    # Defined only on request: Locust uses any LoadTestShape it finds and would ignore -u/-r.
+    class StepLoad(LoadTestShape):
+        """Add STEP_USERS users every STEP_S seconds up to MAX_USERS, to find the concurrency at
+        which the p95 target fails."""
 
-    def tick(self):
-        if os.getenv("LOCUST_STEP", "0") != "1":
-            return None
-        step_users = int(os.getenv("STEP_USERS", "10"))
-        step_s = int(os.getenv("STEP_S", "90"))
-        max_users = int(os.getenv("MAX_USERS", "120"))
-        t = self.get_run_time()
-        n = min(max_users, step_users * (int(t // step_s) + 1))
-        if t > step_s * (max_users // step_users + 1):
-            return None
-        return n, step_users
+        def tick(self):
+            step_users = int(os.getenv("STEP_USERS", "10"))
+            step_s = int(os.getenv("STEP_S", "90"))
+            max_users = int(os.getenv("MAX_USERS", "120"))
+            t = self.get_run_time()
+            if t > step_s * (max_users // step_users):
+                return None
+            return min(max_users, step_users * (int(t // step_s) + 1)), step_users
