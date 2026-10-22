@@ -1,0 +1,265 @@
+# Workplace Compliance Advisory Desk
+#
+#   cp .env.example .env        # once
+#   docker compose up -d --build
+#   docker compose up -d --scale worker=3          # A7
+#   docker compose --profile loadtest up locust    # D6
+#
+# Deployment boundaries (see docs/ARCHITECTURE.md for the full justification):
+#   api          - stateless edge; validation/quarantine/rate limit; cheap, scales on request rate
+#   worker       - research/intake agents (LangGraph); I/O bound; scales on queue depth   (--scale)
+#   verifier     - independent verification agent; separate failure domain + release cadence
+#   retriever    - embedding model + vector index; memory/CPU heavy; released with the index
+#   ingest       - one-shot idempotent corpus pipeline; runs before the retriever starts
+#   llm-gateway  - the only egress to a model provider; retries, breaker, cost, cache
+#   llm-stub     - fixed-response model for load tests / keyless runs
+#   redis        - queue (Streams), caches, rate-limit buckets, breaker state
+#   postgres     - runs, audit trail (run_steps), quarantine, feedback, live scores
+#   prometheus / grafana / jaeger / exporters - observability
+
+x-common-env: &common-env
+  LOG_LEVEL: ${LOG_LEVEL}
+  REDIS_URL: ${REDIS_URL}
+  DATABASE_URL: ${DATABASE_URL}
+  RETRIEVER_URL: ${RETRIEVER_URL}
+  LLM_GATEWAY_URL: ${LLM_GATEWAY_URL}
+  VERIFIER_URL: ${VERIFIER_URL}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT}
+  JAEGER_UI_URL: ${JAEGER_UI_URL}
+  ADMIN_TOKEN: ${ADMIN_TOKEN}
+  PROMPTS_DIR: /app/prompts
+  PROMPT_VERSIONS: ${PROMPT_VERSIONS}
+  AGENT_MAX_STEPS: ${AGENT_MAX_STEPS}
+  AGENT_MAX_TOOL_CALLS: ${AGENT_MAX_TOOL_CALLS}
+  AGENT_RUN_TIMEOUT_S: ${AGENT_RUN_TIMEOUT_S}
+  AGENT_MAX_REVISIONS: ${AGENT_MAX_REVISIONS}
+  WORKER_CONCURRENCY: ${WORKER_CONCURRENCY}
+  TOOL_TIMEOUT_S: ${TOOL_TIMEOUT_S}
+  LLM_CALL_TIMEOUT_S: ${LLM_CALL_TIMEOUT_S}
+  VERIFIER_TIMEOUT_S: ${VERIFIER_TIMEOUT_S}
+  RETRY_MAX_ATTEMPTS: ${RETRY_MAX_ATTEMPTS}
+  RETRY_BASE_DELAY_S: ${RETRY_BASE_DELAY_S}
+  RUN_CACHE_ENABLED: ${RUN_CACHE_ENABLED}
+  RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE}
+  RATE_LIMIT_BURST: ${RATE_LIMIT_BURST}
+  DAILY_RUN_BUDGET_PER_CLIENT: ${DAILY_RUN_BUDGET_PER_CLIENT}
+  LIVE_EVAL_SAMPLE_RATE: ${LIVE_EVAL_SAMPLE_RATE}
+  CALLBACK_ALLOWED_HOSTS: ${CALLBACK_ALLOWED_HOSTS}
+
+x-py-health: &py-health
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 20s
+
+x-retriever-env: &retriever-env
+  LOG_LEVEL: ${LOG_LEVEL}
+  REDIS_URL: ${REDIS_URL}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL}
+  RETRIEVAL_MODE: ${RETRIEVAL_MODE}
+  CACHE_ENABLED: ${RETRIEVAL_CACHE_ENABLED}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT}
+  ADMIN_TOKEN: ${ADMIN_TOKEN}
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["16686:16686"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:14269/"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  ingest:
+    build: {context: ., dockerfile: services/retriever/Dockerfile}
+    image: cdesk-retriever:latest
+    command: ["python", "-m", "retriever.ingest", "build"]
+    environment: *retriever-env
+    volumes: [index-data:/data, model-cache:/models]
+    restart: "no"
+
+  retriever:
+    build: {context: ., dockerfile: services/retriever/Dockerfile}
+    image: cdesk-retriever:latest
+    environment: *retriever-env
+    volumes: [index-data:/data, model-cache:/models]
+    ports: ["127.0.0.1:8002:8000"]
+    depends_on:
+      ingest: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health',timeout=4)"]
+      <<: *py-health
+      start_period: 60s
+    deploy:
+      resources:
+        limits: {memory: 2g}
+
+  llm-stub:
+    build: {context: ., dockerfile: services/llm_stub/Dockerfile}
+    environment:
+      STUB_MEDIAN_S: ${STUB_MEDIAN_S}
+      STUB_SIGMA: ${STUB_SIGMA}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health',timeout=4)"]
+      <<: *py-health
+
+  llm-gateway:
+    build: {context: ., dockerfile: services/llm_gateway/Dockerfile}
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL}
+      REDIS_URL: ${REDIS_URL}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      LLM_BASE_URL: ${LLM_BASE_URL}
+      LLM_API_KEY: ${LLM_API_KEY}
+      LLM_MODEL: ${LLM_MODEL}
+      LLM_PRICE_INPUT_PER_M: ${LLM_PRICE_INPUT_PER_M}
+      LLM_PRICE_OUTPUT_PER_M: ${LLM_PRICE_OUTPUT_PER_M}
+      LLM_JSON_MODE: ${LLM_JSON_MODE}
+      LLM_FALLBACK_BASE_URL: ${LLM_FALLBACK_BASE_URL}
+      LLM_FALLBACK_API_KEY: ${LLM_FALLBACK_API_KEY}
+      LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL}
+      LLM_FALLBACK_PRICE_INPUT_PER_M: ${LLM_FALLBACK_PRICE_INPUT_PER_M}
+      LLM_FALLBACK_PRICE_OUTPUT_PER_M: ${LLM_FALLBACK_PRICE_OUTPUT_PER_M}
+      LLM_CALL_TIMEOUT_S: ${LLM_CALL_TIMEOUT_S}
+      LLM_MAX_CONCURRENCY: ${LLM_MAX_CONCURRENCY}
+      RETRY_MAX_ATTEMPTS: ${RETRY_MAX_ATTEMPTS}
+      RETRY_BASE_DELAY_S: ${RETRY_BASE_DELAY_S}
+      BREAKER_FAILURE_THRESHOLD: ${BREAKER_FAILURE_THRESHOLD}
+      BREAKER_WINDOW_S: ${BREAKER_WINDOW_S}
+      BREAKER_COOLDOWN_S: ${BREAKER_COOLDOWN_S}
+      LLM_CACHE_ENABLED: ${LLM_CACHE_ENABLED}
+    extra_hosts: ["host.docker.internal:host-gateway"]   # lets LLM_BASE_URL point at a local Ollama
+    ports: ["127.0.0.1:8001:8000"]
+    depends_on:
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health',timeout=4)"]
+      <<: *py-health
+
+  verifier:
+    build: {context: ., dockerfile: services/verifier/Dockerfile}
+    environment: *common-env
+    depends_on:
+      postgres: {condition: service_healthy}
+      retriever: {condition: service_healthy}
+      llm-gateway: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health',timeout=4)"]
+      <<: *py-health
+
+  worker:
+    build: {context: ., dockerfile: services/worker/Dockerfile}
+    environment: *common-env
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      retriever: {condition: service_healthy}
+      llm-gateway: {condition: service_healthy}
+      verifier: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:9100/metrics',timeout=4)"]
+      <<: *py-health
+    stop_grace_period: 30s
+
+  api:
+    build: {context: ., dockerfile: services/api/Dockerfile}
+    environment: *common-env
+    ports: ["8080:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      retriever: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health',timeout=4)"]
+      <<: *py-health
+
+  prometheus:
+    build: {context: ., dockerfile: observability/Dockerfile.prometheus}
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d"]
+    volumes: [prom-data:/prometheus]
+    ports: ["9090:9090"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  grafana:
+    build: {context: ., dockerfile: observability/Dockerfile.grafana}
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/compliance-desk.json
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.66.0
+    environment:
+      REDIS_ADDR: ${REDIS_EXPORTER_ADDR}
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    environment:
+      DATA_SOURCE_NAME: ${POSTGRES_EXPORTER_DSN}
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    privileged: true
+    command: ["--docker_only=true", "--housekeeping_interval=10s", "--store_container_labels=true"]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    profiles: ["cadvisor"]
+
+  locust:
+    build: {context: ., dockerfile: loadtest/Dockerfile}
+    profiles: ["loadtest"]
+    environment:
+      LOCUST_HOST: http://api:8000
+    entrypoint: ["locust"]
+    command: ["-f", "locustfile.py"]
+    ports: ["8089:8089"]
+    depends_on:
+      api: {condition: service_healthy}
+
+volumes:
+  redis-data:
+  pg-data:
+  index-data:
+  model-cache:
+  prom-data:

@@ -1,0 +1,72 @@
+# Corpus manifest: the single source of truth for what is indexed and its legal status.
+# The ingest pipeline (services/retriever/retriever/ingest.py) reads this file; the sha256
+# makes ingestion idempotent and records which version of each document is in the index.
+#
+# Status model
+#   in_force  - provision currently operative (as of the commencement date below)
+#   repealed  - kept in the corpus deliberately so the system can recognise and reject it
+#
+# Commencement: the four Labour Codes came into force on 21 November 2025 and repealed the
+# central Acts they consolidate (Code on Social Security 2020, s.164(1), items 5 and 6:
+# Maternity Benefit Act 1961 and Payment of Gratuity Act 1972). Provenance for the date is the
+# PIB note in raw/pib_labour_codes_2025.pdf (kept for audit; not indexed - it is not a statute).
+
+version: 3
+commencement:
+  labour_codes_in_force_from: "2025-11-21"
+  provenance: raw/pib_labour_codes_2025.pdf
+
+documents:
+  - doc_id: CSS2020
+    title: "The Code on Social Security, 2020"
+    short: "Code on Social Security, 2020"
+    act_no: "36 of 2020"
+    file: raw/coss_2020.pdf
+    sha256: 975235e57b8b8c3f4a09f6c9f0dbb2bfc663c15faf3715108ea33113ef565be7
+    source_url: "https://prsindia.org/files/bills_acts/acts_parliament/2020/Code%20On%20Social%20Security,%202020.pdf"
+    status: in_force
+    in_force_from: "2025-11-21"
+    layout: gazette_margin      # Gazette of India layout with marginal notes and running heads
+    body_start: '^CHAPTER I\s*$'
+    body_end: '^\s*THE\s+FIRST\s+SCHEDULE'
+    domains: [gratuity, maternity_benefit, other]
+
+  - doc_id: POSH2013
+    title: "The Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013"
+    short: "Sexual Harassment of Women at Workplace Act, 2013"
+    act_no: "14 of 2013"
+    file: raw/posh_2013.pdf
+    sha256: 06fedf9d368e47759c8b1f15ec69952135eacd1d8bafc3f7665d1d789d1e520b
+    source_url: "https://doe.gov.in/files/inline-documents/DoE_Prevention_sexual_harassment.pdf"
+    status: in_force
+    in_force_from: "2013-12-09"
+    layout: inline_heading      # "4. Constitution of Internal Complaints Committee.—(1) ..."
+    body_start: '^ACT NO\. 14 OF 2013'
+    domains: [workplace_harassment]
+
+  - doc_id: PGA1972
+    title: "The Payment of Gratuity Act, 1972"
+    short: "Payment of Gratuity Act, 1972"
+    act_no: "39 of 1972"
+    file: raw/pga_1972.pdf
+    sha256: 0c0007bc336700c0734e677eec657d485968d4217784e14c1f51b38338998246
+    source_url: "https://hrylabour.gov.in/staticdocs/labourActpdfdocs/Payment_of_Gratuity_Act.pdf"
+    status: repealed
+    in_force_from: "1972-09-16"
+    repealed_on: "2025-11-21"
+    repealed_by: "CSS2020:s164(1)"
+    successor:                  # where the repealed provision now lives
+      "2A": "CSS2020:s54"   # continuous service
+      "4": "CSS2020:s53"    # payment of gratuity
+      "4A": "CSS2020:s57"   # compulsory insurance
+      "6": "CSS2020:s55"    # nomination
+      "7": "CSS2020:s56"    # determination of amount
+    layout: inline_heading
+    body_start: '^\s*1\.\s+Short title, extent, application and commencement\.'
+    # NOTE: this copy interleaves case-law annotations with the text. Acceptable for a repealed
+    # Act that is indexed only so the system can recognise and reject it (see docs/REPORT.md).
+    drop_lines:                 # running heads and footnote residue in this copy
+      - '^\s*11\(3\) The Haryana Payment of Gratuity Rules'
+      - '^\s*\d+\s*$'
+      - '^\s*(Added|Subs\.|Ins\.|Omitted) by Act'
+    domains: [gratuity]
