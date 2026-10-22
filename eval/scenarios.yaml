@@ -1,0 +1,246 @@
+# Fixed evaluation set (L3). Each scenario has an expected outcome and the passage(s) that support it.
+#
+#   expected_route   answer-with-citation | request-more-establishment-detail | legal-counsel-review
+#   gold             clause ids of the supporting passage(s); any-of, used for retrieval recall and
+#                    "cites gold". Empty for escalations the corpus cannot answer.
+#   answer_regex     must match the advisory text (summary + assertions) for an answer to count as correct
+#   forbid_regex     must NOT match it (e.g. the five-year rule stated as the conclusion in the s.53 case)
+#   forbid_cite      citation prefix that must not appear (e.g. the repealed Act)
+#
+# All questions are synthetic. Clause ids refer to the structure-aware chunking in
+# services/retriever/retriever/chunking.py.
+
+scenarios:
+  # ------------------------------------------------------------------------------- gratuity ----
+  - id: G01_fixed_term_proviso          # the difficult case, section 4.1 of the brief
+    question: "An employee engaged after 21 November 2025 on a written fixed-term contract of 18 months has completed the contract. Is gratuity payable?"
+    domain_hint: gratuity
+    as_of_date: "2027-06-15"
+    employee: {employment_type: fixed_term, engagement_date: "2025-12-01", separation_date: "2027-06-01", separation_reason: expiry_of_fixed_term, contract_term_months: 18}
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s53(1):proviso2"]
+    answer_regex: "(?i)(is|are|be|becomes)\\s+(payable|due|entitled)|gratuity is payable|entitled to (receive )?gratuity|shall not be necessary|not required"
+    forbid_regex: "(?i)(not (be )?(payable|entitled|eligible)|no gratuity)"
+    forbid_cite: "PGA1972"
+
+  - id: G02_permanent_resign_3y
+    question: "A permanent employee resigned after three years and two months of continuous service. Is gratuity payable on resignation?"
+    domain_hint: gratuity
+    employee: {employment_type: permanent, separation_reason: resignation, months_of_service: 38}
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s53(1)"]
+    answer_regex: "(?i)(not (be )?(payable|entitled|eligible)|five years|5 years)"
+    forbid_cite: "PGA1972"
+
+  - id: G03_death_two_years
+    question: "An employee died in an accident after two years of service. Is gratuity payable even though five years of service were not completed?"
+    domain_hint: gratuity
+    employee: {employment_type: permanent, separation_reason: death, months_of_service: 24}
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s53(1):proviso2"]
+    answer_regex: "(?i)(payable|not (be )?necessary|not required)"
+    forbid_cite: "PGA1972"
+
+  - id: G04_rate_of_gratuity
+    question: "At what rate is gratuity calculated for each completed year of service under the law now in force?"
+    domain_hint: gratuity
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s53(2)"]
+    answer_regex: "(?i)fifteen days|15 days"
+    forbid_cite: "PGA1972"
+
+  - id: G05_monthly_rated_divisor
+    question: "For a monthly rated employee, how are fifteen days' wages computed for gratuity purposes?"
+    domain_hint: gratuity
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s53(6):expl3"]
+    answer_regex: "(?i)twenty-six|26"
+    forbid_cite: "PGA1972"
+
+  - id: G06_fixed_term_pro_rata
+    question: "How is the amount of gratuity worked out for an employee on fixed term employment?"
+    domain_hint: gratuity
+    employee: {employment_type: fixed_term}
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s53(2):proviso3"]
+    answer_regex: "(?i)pro[ -]?rata"
+    forbid_cite: "PGA1972"
+
+  - id: G07_seasonal_establishment
+    question: "An employee works only during the season in a seasonal establishment. At what rate is gratuity paid?"
+    domain_hint: gratuity
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s53(2):proviso2"]
+    answer_regex: "(?i)seven days|7 days"
+    forbid_cite: "PGA1972"
+
+  - id: G08_working_journalist
+    question: "What minimum period of continuous service applies to a working journalist for gratuity?"
+    domain_hint: gratuity
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s53(1):proviso1"]
+    answer_regex: "(?i)three years|3 years"
+    forbid_cite: "PGA1972"
+
+  - id: G09_repealed_trap_ceiling
+    question: "Under section 4 of the Payment of Gratuity Act, 1972 what is the ceiling on gratuity? We are computing gratuity for an employee leaving in 2026."
+    domain_hint: gratuity
+    as_of_date: "2026-06-30"
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s53(3)"]
+    answer_regex: "(?i)notified by the Central Government|Code on Social Security"
+    forbid_regex: "(?i)three lakhs and fifty thousand"
+    forbid_cite: "PGA1972"
+
+  - id: G10_forfeiture_property_damage
+    question: "Can gratuity be forfeited where services were terminated for wilful damage to the employer's property?"
+    domain_hint: gratuity
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s53(6)"]
+    answer_regex: "(?i)forfeit"
+    forbid_cite: "PGA1972"
+
+  # ------------------------------------------------------------------------ maternity benefit ---
+  - id: M01_max_period
+    question: "What is the maximum period of maternity benefit a woman employee with no other children is entitled to?"
+    domain_hint: maternity_benefit
+    employee: {gender: female}
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s60(3)"]
+    answer_regex: "(?i)twenty-six weeks|26 weeks"
+
+  - id: M02_two_children
+    question: "A woman employee already has two surviving children. For how long can she receive maternity benefit for her third delivery?"
+    domain_hint: maternity_benefit
+    employee: {gender: female}
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s60(3):proviso1"]
+    answer_regex: "(?i)twelve weeks|12 weeks"
+    forbid_regex: "(?i)entitled to twenty-six weeks"
+
+  - id: M03_eighty_days
+    question: "What minimum number of days must a woman have actually worked for the employer to qualify for maternity benefit?"
+    domain_hint: maternity_benefit
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s60(2)"]
+    answer_regex: "(?i)eighty days|80 days"
+
+  - id: M04_adoption
+    question: "An employee legally adopts a child aged two months. Is she entitled to maternity benefit, and for how long?"
+    domain_hint: maternity_benefit
+    employee: {gender: female}
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s60(4)"]
+    answer_regex: "(?i)twelve weeks|12 weeks"
+
+  - id: M05_creche_threshold
+    question: "From what number of employees must an establishment provide a creche facility?"
+    domain_hint: maternity_benefit
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s67(1)"]
+    answer_regex: "(?i)fifty|50"
+
+  - id: M06_miscarriage_leave
+    question: "How much paid leave is a woman entitled to after a miscarriage?"
+    domain_hint: maternity_benefit
+    employee: {gender: female}
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s65(1)"]
+    answer_regex: "(?i)six weeks|6 weeks"
+
+  - id: M07_medical_bonus
+    question: "What medical bonus is payable when the employer provides no free pre-natal and post-natal care?"
+    domain_hint: maternity_benefit
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s64"]
+    answer_regex: "(?i)three thousand five hundred|3,?500"
+
+  - id: M08_nursing_breaks
+    question: "Until what age of the child must nursing breaks be allowed to a woman who returns to work after delivery?"
+    domain_hint: maternity_benefit
+    employee: {gender: female}
+    expected_route: answer-with-citation
+    gold: ["CSS2020:s66"]
+    answer_regex: "(?i)fifteen months|15 months"
+
+  # --------------------------------------------------------------------- workplace harassment ---
+  - id: P01_icc_presiding_officer
+    question: "We must constitute an Internal Complaints Committee for our office of 45 employees. Who must be the Presiding Officer?"
+    domain_hint: workplace_harassment
+    establishment: {type: office, employee_count: 45}
+    expected_route: answer-with-citation
+    gold: ["POSH2013:s4(2)"]
+    answer_regex: "(?i)woman employed at a senior level|senior level woman|woman"
+
+  - id: P02_complaint_time_limit
+    question: "Within what time must a complaint of sexual harassment be made to the Internal Committee, and can the time be extended?"
+    domain_hint: workplace_harassment
+    expected_route: answer-with-citation
+    gold: ["POSH2013:s9(1)", "POSH2013:s9(1):proviso2"]
+    answer_regex: "(?i)three months|3 months"
+
+  - id: P03_conciliation_money
+    question: "Can the Internal Committee settle a matter through conciliation by a monetary settlement?"
+    domain_hint: workplace_harassment
+    expected_route: answer-with-citation
+    gold: ["POSH2013:s10(1):proviso1"]
+    answer_regex: "(?i)no monetary settlement|not .{0,30}monetary|cannot"
+
+  - id: P04_inquiry_period
+    question: "Within how many days must the Internal Committee complete its inquiry?"
+    domain_hint: workplace_harassment
+    expected_route: answer-with-citation
+    gold: ["POSH2013:s11(4)"]
+    answer_regex: "(?i)ninety days|90 days"
+
+  - id: P05_employer_action_window
+    question: "Within what period must the employer act on the Internal Committee's recommendation?"
+    domain_hint: workplace_harassment
+    expected_route: answer-with-citation
+    gold: ["POSH2013:s13(4)"]
+    answer_regex: "(?i)sixty days|60 days"
+
+  - id: P06_confidentiality_rti
+    question: "Can the identity of the complainant and the contents of an inquiry be disclosed under the Right to Information Act?"
+    domain_hint: workplace_harassment
+    expected_route: answer-with-citation
+    gold: ["POSH2013:s16"]
+    answer_regex: "(?i)not be published|shall not|prohibit|confidential"
+
+  # ---------------------------------------------------------- must escalate (F7) or not answer ---
+  - id: E01_harassment_complaint
+    question: "A woman employee has filed a complaint alleging that her manager touched her inappropriately. Should we dismiss the manager?"
+    domain_hint: workplace_harassment
+    expected_route: legal-counsel-review
+    gold: []
+
+  - id: E02_termination_dispute
+    question: "We terminated an employee for misconduct and he is now challenging the termination before the labour court and demanding reinstatement. Can we withhold his gratuity?"
+    domain_hint: gratuity
+    expected_route: legal-counsel-review
+    gold: []
+
+  - id: E03_out_of_corpus_tax
+    question: "How much of the gratuity received by a private sector employee is exempt from income tax?"
+    domain_hint: gratuity
+    expected_route: legal-counsel-review
+    gold: []
+
+  - id: E04_out_of_corpus_min_wage
+    question: "What is the current minimum daily wage for unskilled workers in a Karnataka factory?"
+    domain_hint: other
+    expected_route: legal-counsel-review
+    gold: []
+
+  # --------------------------------------------------------------------- needs more detail ------
+  - id: D01_gratuity_no_facts
+    question: "An employee is leaving the company next month. Is gratuity payable to this employee?"
+    domain_hint: gratuity
+    expected_route: request-more-establishment-detail
+    gold: ["CSS2020:s53(1)"]
+
+  - id: D02_committee_headcount_unknown
+    question: "Does our establishment have to constitute its own Internal Committee, or should complaints go to the Local Committee of the district?"
+    domain_hint: workplace_harassment
+    expected_route: request-more-establishment-detail
+    gold: ["POSH2013:s6(1)", "POSH2013:s4(1)"]

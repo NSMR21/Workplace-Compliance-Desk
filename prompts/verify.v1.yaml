@@ -1,6 +1,6 @@
 name: verify
 version: v1
-default: true
+default: false
 temperature: 0
 max_tokens: 900
 changelog: |

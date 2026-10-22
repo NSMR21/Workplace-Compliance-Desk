@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_
     HF_HOME=/models TOKENIZERS_PARALLELISM=false ANONYMIZED_TELEMETRY=False
 WORKDIR /app
 # CPU-only torch keeps the image ~1 GB smaller than the default CUDA wheel.
-RUN pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+RUN pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
 COPY services/retriever/requirements.txt /app/requirements.txt
 RUN pip install -r /app/requirements.txt
 COPY common /app/common

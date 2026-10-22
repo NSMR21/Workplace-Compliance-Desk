@@ -159,8 +159,9 @@ async def index():
 @app.post("/v1/advisories", status_code=202)
 async def submit(request: Request, x_client_id: str = Header(..., pattern=CLIENT_ID_RE),
                  x_admin_token: str | None = Header(None), x_prompt_overrides: str | None = Header(None),
-                 x_retrieval_mode: str | None = Header(None)):
-    ok, retry, why = await A.limiter.check(x_client_id)
+                 x_retrieval_mode: str | None = Header(None), x_cache_bypass: str | None = Header(None)):
+    is_admin = _admin_ok(x_admin_token)
+    ok, retry, why = (True, 0.0, "") if is_admin else await A.limiter.check(x_client_id)
     if not ok:
         SUBMIT.labels(f"rate_limited_{why}").inc()
         return JSONResponse(status_code=429, headers={"Retry-After": str(int(retry) + 1)},
@@ -209,7 +210,7 @@ async def submit(request: Request, x_client_id: str = Header(..., pattern=CLIENT
     # admin-only per-run overrides (used by the evaluation harness for prompt/retrieval A/B)
     meta: dict = {}
     if x_prompt_overrides or x_retrieval_mode:
-        if not _admin_ok(x_admin_token):
+        if not is_admin:
             raise HTTPException(403, "overrides require X-Admin-Token")
         if x_prompt_overrides:
             meta["prompt_overrides"] = dict(p.split("=") for p in x_prompt_overrides.split(",") if "=" in p)
@@ -226,7 +227,7 @@ async def submit(request: Request, x_client_id: str = Header(..., pattern=CLIENT
         span.set_attribute("run_id", run_id)
         trace_id = current_trace_id()
         # whole-run cache (D7): identical question + facts + index version + prompt versions
-        if S.run_cache_enabled:
+        if S.run_cache_enabled and not (is_admin and x_cache_bypass == "1"):
             cached_run = await A.redis.get(f"runcache:{rhash}")
             if cached_run:
                 row = await A.db.fetchone("SELECT result, cost_usd FROM runs WHERE run_id=%s AND status='completed'",

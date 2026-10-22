@@ -6,3 +6,5 @@ langchain-huggingface>=0.1,<2
 sentence-transformers>=3.0,<6
 rank-bm25==0.2.2
 pymupdf>=1.24,<2
+opentelemetry-exporter-otlp-proto-grpc==1.33.1   # must match the OTel SDK pinned in common/ (see docs/INCIDENT_LOG.md INC-002)
+opentelemetry-sdk==1.33.1

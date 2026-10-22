@@ -42,6 +42,8 @@ documents:
     in_force_from: "2013-12-09"
     layout: inline_heading      # "4. Constitution of Internal Complaints Committee.—(1) ..."
     body_start: '^ACT NO\. 14 OF 2013'
+    drop_lines:                 # amendment footnotes printed inside the body
+      - '^\s*\d+\.\s+Subs\. by Act'
     domains: [workplace_harassment]
 
   - doc_id: PGA1972

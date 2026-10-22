@@ -246,6 +246,18 @@ services:
       - /var/lib/docker/:/var/lib/docker:ro
     profiles: ["cadvisor"]
 
+  eval:
+    build: {context: ., dockerfile: eval/Dockerfile}
+    profiles: ["eval"]
+    environment:
+      EVAL_API_URL: http://api:8000
+      LLM_GATEWAY_URL: ${LLM_GATEWAY_URL}
+      RETRIEVER_URL: ${RETRIEVER_URL}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      PROMPTS_DIR: /app/prompts
+    depends_on:
+      api: {condition: service_healthy}
+
   locust:
     build: {context: ., dockerfile: loadtest/Dockerfile}
     profiles: ["loadtest"]

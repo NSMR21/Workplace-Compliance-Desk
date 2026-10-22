@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from contextlib import asynccontextmanager
 
@@ -35,6 +36,7 @@ from pydantic import BaseModel, Field
 from cdesk.clients import LLMClient, LLMUnavailable, RetrieverClient
 from cdesk.config import get_settings
 from cdesk.db import Database
+from cdesk.facts import fact_matches, request_terms
 from cdesk.guardrails import neutralise
 from cdesk.logging import correlation_id_var, run_id_var, setup_logging
 from cdesk.prompts import PromptRegistry
@@ -93,6 +95,10 @@ class VerifyRequest(BaseModel):
     retrieved_ids: list[str] = Field(default_factory=list)
     attempt: int = 1
     prompt_overrides: dict[str, str] = Field(default_factory=dict)
+
+
+def _true(v) -> bool:
+    return v is True or str(v).strip().lower() in ("true", "yes", "1")
 
 
 def _section_ref(clause_id: str) -> str:
@@ -186,15 +192,28 @@ async def verify(req: VerifyRequest):
                                 + ", ".join(unread[:12]) + ". Call get_related_provisions on "
                                 + ", ".join(sections) + " and check whether any of them changes the answer.")
 
-        # ---- 4. model entailment + overlooked-modifier review ----------------------------------
+        # ---- 4. model entailment + targeted challenge with fact-matching exceptions --------------
+        cited_set = set(cited)
+        terms = request_terms({"question": req.question, **req.fields})
+        candidates = []
+        for cid, m in modifiers.items():
+            hits = fact_matches(m.get("text", ""), terms)
+            if cid not in cited_set and hits:
+                candidates.append((len(hits), cid, m, hits))
+        candidates = [c[1:] for c in sorted(candidates, key=lambda c: -c[0])[:4]]
+        checks["challenge_candidates"] = {cid: hits for cid, _, hits in candidates}
         entail: list[dict] = []
         llm_ok = True
         if assertions and found:
             prompt = V.prompts.get("verify", req.prompt_overrides)
             passages_txt = "\n".join(f"[{cid}] ({p['label']}, {p['status']}) {neutralise(p['text'])[:900]}"
                                      for cid, p in found.items())
-            mods_txt = "\n".join(f"[{cid}] ({m['label']}) {neutralise(m['text'])[:700]}"
-                                 for cid, m in list(modifiers.items())[:15]) or "(none)"
+            if prompt.version == "v1":   # v1: open-ended review of every modifier
+                mods_txt = "\n".join(f"[{cid}] ({m['label']}) {neutralise(m['text'])[:700]}"
+                                     for cid, m in list(modifiers.items())[:15]) or "(none)"
+            else:                        # v2: only fact-matching, uncited exceptions
+                mods_txt = "\n".join(f"[{cid}] ({m['label']}; mentions: {', '.join(h)}) {neutralise(m['text'])[:700]}"
+                                     for cid, m, h in candidates) or "(none)"
             ass_txt = "\n".join(
                 f"{i}. {neutralise(a.get('text', ''))}  CITES: {', '.join(c.get('clause_id', '') for c in a.get('citations') or [])}"
                 for i, a in enumerate(assertions))
@@ -215,23 +234,43 @@ async def verify(req: VerifyRequest):
             if parsed:
                 entail = [e for e in parsed.get("assertions", []) if isinstance(e, dict)]
                 checks["entailment"] = entail
-                checks["overlooked_modifiers"] = [m for m in parsed.get("overlooked_modifiers", []) if m in modifiers]
-                checks["conclusion_ok"] = bool(parsed.get("conclusion_ok", True))
-                checks["note"] = parsed.get("note", "")
+                checks["note"] = str(parsed.get("note", ""))[:500]
+                if prompt.version == "v1":
+                    overlooked = [m for m in parsed.get("overlooked_modifiers", []) if m in modifiers]
+                    effects = {}
+                    if not bool(parsed.get("conclusion_ok", True)) and not overlooked:
+                        overlooked = ["(see note)"]
+                else:
+                    cand_ids = {cid for cid, _, _ in candidates}
+                    judged = [c for c in parsed.get("candidates", []) if isinstance(c, dict) and c.get("clause_id") in cand_ids]
+                    checks["candidate_judgements"] = judged
+                    # a judgement whose own explanation says "does not apply" is self-contradictory noise
+                    overlooked = [c["clause_id"] for c in judged
+                                  if _true(c.get("applies")) and not _true(c.get("reflected"))
+                                  and not re.search(r"(?i)(would|does|will) not apply|not applicable|^none$|no effect",
+                                                    str(c.get("effect", "")).strip())]
+                    effects = {c["clause_id"]: str(c.get("effect", ""))[:300] for c in judged}
+                checks["overlooked_modifiers"] = overlooked
+                checks["conclusion_ok"] = not overlooked
                 for e in entail:
                     if e.get("verdict") != "supported":
                         FAILED.labels(f"entailment_{e.get('verdict', 'unknown')}").inc()
                         instructions.append(f"Assertion {e.get('index')} is {e.get('verdict')} by its citations: "
-                                            f"{e.get('reason', '')[:200]}. Re-read the passages or narrow the claim.")
+                                            f"{str(e.get('reason', ''))[:200]}. Narrow that one claim to what its "
+                                            f"passage says (keep the other assertions).")
                 missing_idx = {i for i in range(len(assertions))} - {e.get("index") for e in entail}
                 if missing_idx:
                     entail += [{"index": i, "verdict": "unsupported", "reason": "not assessed"} for i in missing_idx]
                     instructions.append("Some assertions could not be assessed; make each a single proposition.")
-                if checks["overlooked_modifiers"] or not checks["conclusion_ok"]:
+                for cid in overlooked:
                     FAILED.labels("overlooked_modifier").inc()
-                    instructions.append("These provisions may change your conclusion: "
-                                        + ", ".join(checks["overlooked_modifiers"] or ["(see note)"])
-                                        + f". {checks['note'][:300]}")
+                    m = modifiers.get(cid)
+                    instructions.append(
+                        f"{cid} ({m['label'] if m else ''}) applies to these facts but your draft does not reflect it"
+                        + (f": {effects.get(cid)}" if effects.get(cid) else "")
+                        + (f'. Its text: "{m["text"][:400]}"' if m else "")
+                        + ". KEEP the assertions that were supported and ADD a separate assertion that states "
+                          "this provision's effect and cites it; adjust the summary to include both.")
 
     if not llm_ok and not instructions:
         verdict = "unavailable"

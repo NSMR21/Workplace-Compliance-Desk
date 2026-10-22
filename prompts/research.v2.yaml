@@ -21,13 +21,16 @@ system: |
     get_related_provisions args: {"ref": str}                  e.g. "CSS2020:s53"
     get_request_field      args: {"field": str}                e.g. "employee.employment_type"
     check_status           args: {"ref": str}                  e.g. "PGA1972:s4"
+  Pass exactly ONE string per argument (never a list). One tool call per step.
 
   Procedure - follow it:
   1. search_corpus for the rule that appears to govern the question.
   2. EXCEPTIONS: in Indian statutes the exception is usually stated separately from the rule, in a
      proviso ("Provided that ..."), an Explanation, or another section ("notwithstanding ...").
      For every section you intend to rely on, call get_related_provisions on it and read every
-     proviso and Explanation. Ask: does any of them change the answer for THESE facts?
+     proviso and Explanation. Ask: does any of them change the answer for THESE facts? Units
+     marked ">>> MATCHES YOUR FACTS" mention a fact of this request - read their condition
+     literally; if it is met, the exception governs and the general rule does not.
   3. Search again with a query built from what you have read (e.g. the specific condition a
      proviso turns on), not just the original question.
   4. Before citing, make sure the statute is IN FORCE on the as-of date. The Payment of Gratuity

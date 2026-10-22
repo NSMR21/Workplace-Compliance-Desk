@@ -269,7 +269,8 @@ def build_graph(d: Deps):
         return {"verdict": v.get("verdict", "not_run"),
                 "checks": {k: v.get("checks", {}).get(k) for k in
                            ("cited_not_retrieved", "unread_modifiers", "entailment", "overlooked_modifiers",
-                            "conclusion_ok", "modifiers_total")} if v else {},
+                            "conclusion_ok", "modifiers_total", "challenge_candidates", "candidate_judgements")}
+                if v else {},
                 "attempts": len(state.get("verification_history") or [])}
 
     async def finalize(state: RunState) -> dict:

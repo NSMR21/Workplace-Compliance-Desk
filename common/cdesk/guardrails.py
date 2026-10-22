@@ -139,10 +139,11 @@ ESCALATION_RULES: list[tuple[str, re.Pattern]] = [
         r"\b(challenge|contest|dispute|disputing|sue|suing)\w*\b[^.]{0,60}\b(terminat|dismiss|fir|sack)\w*|"
         r"\b(terminat|dismiss|fir|sack)\w*\b[^.]{0,60}\b(dispute|challenge|contest|court|tribunal|lawsuit|reinstat)\w*", re.I)),
     ("harassment_complaint", re.compile(
-        r"\b(an?|the|her|his|my|our)\s+(employee|colleague|staff member|woman|worker|intern|subordinate)?\s*"
-        r"(has\s+)?(filed|made|lodged|raised|submitted|reported)\s+(a\s+)?(formal\s+)?(complaint|allegation)|"
-        r"\b(complaint|allegation)s?\s+(of|about|against)\b[^.]{0,60}\b(harass|misconduct|touch|assault)\w*|"
-        r"\b(accused|alleges?|alleged)\b[^.]{0,60}\b(harass|assault|touch|misconduct)\w*", re.I)),
+        r"\b(filed|made|lodged|raised|submitted|reported|received)\s+(a\s+|an\s+)?(formal\s+|written\s+)?"
+        r"(complaint|allegation)s?\b[^.]{0,80}\b(harass|touch|assault|grop|stalk|misconduct|abuse|molest)\w*|"
+        r"\b(complaint|allegation)s?\s+against\s+(him|her|them|the|a|an|my|our|his|their)\s+\w+|"
+        r"\b(accus|alleg)\w*\b[^.]{0,60}\b(harass|assault|touch|grop|misconduct|molest)\w*|"
+        r"\bcomplained\s+(that|about|of)\b[^.]{0,80}\b(harass|touch|assault|grop|abuse)\w*", re.I)),
 ]
 
 

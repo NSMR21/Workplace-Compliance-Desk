@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from cdesk.clients import RetrieverClient, ToolError
 from cdesk.db import Database
+from cdesk.facts import fact_matches, request_terms
 from cdesk.guardrails import neutralise
 
 CLAUSE_ID = re.compile(r"^[A-Z]{2,8}\d{4}:s\d{1,3}[A-Z]{0,2}(\(\d{1,3}[A-Z]?\))?(:(proviso|expl)\d{1,2})?(:part\d{1,2})?(#\d)?$")
@@ -40,6 +41,15 @@ def _fmt_passage(p: dict) -> str:
     return f"[{p['clause_id']}] {p.get('statute')} | {p.get('label')} | {status}\n{neutralise(p.get('text', ''))[:PASSAGE_CHARS]}"
 
 
+def _arg(args: dict, *names: str):
+    """Small models put the right value under the wrong key, or pass a list where one value is
+    expected. Accept the first matching key; a list is handled by the caller."""
+    for n in names:
+        if args.get(n) not in (None, "", []):
+            return args[n]
+    return ""
+
+
 def _remember(ctx: ToolContext, passages: list[dict]) -> None:
     for p in passages:
         if p and p.get("clause_id"):
@@ -49,6 +59,16 @@ def _remember(ctx: ToolContext, passages: list[dict]) -> None:
 async def run_tool(ctx: ToolContext, name: str, args: dict) -> str:
     """Execute a tool; return the text the model sees. Errors are returned as text so the agent
     can recover (choose a different strategy) rather than crash the run."""
+    if not isinstance(args, dict):
+        args = {}
+    key = {"get_clause": ("clause_id", "id", "ref", "clause"), "get_related_provisions": ("ref", "section", "clause_id"),
+           "check_status": ("ref", "clause_id", "statute")}.get(name)
+    if key:
+        v = _arg(args, *key)
+        if isinstance(v, list):  # fan out a list (bounded) and concatenate the results
+            outs = [await run_tool(ctx, name, {key[0]: str(x)}) for x in v[:4]]
+            return "\n".join(outs)
+        args = {key[0]: v}
     t0 = time.perf_counter()
     status, out_record = "ok", None
     try:
@@ -66,7 +86,7 @@ async def run_tool(ctx: ToolContext, name: str, args: dict) -> str:
                                         "dense_rank": p.get("dense_rank"), "bm25_rank": p.get("bm25_rank")} for p in ps]}
             text = "\n\n".join(_fmt_passage(p) for p in ps) or "(no passages found)"
         elif name == "get_clause":
-            cid = str(args.get("clause_id", "")).strip()
+            cid = str(args.get("clause_id", "")).strip().strip("[]")
             if not CLAUSE_ID.match(cid):
                 raise ToolError(f"invalid clause_id {cid!r}; expected e.g. CSS2020:s53(1):proviso2")
             res = await ctx.retriever.clause(ctx.run_id, cid)
@@ -78,20 +98,31 @@ async def run_tool(ctx: ToolContext, name: str, args: dict) -> str:
                 out_record = {"clause_id": cid, "status": res["status"]}
                 text = _fmt_passage(res)
         elif name == "get_related_provisions":
-            ref = str(args.get("ref", "")).strip()
+            ref = re.sub(r"(:(proviso|expl)\d+)?(:part\d+)?$", "", str(args.get("ref", "")).strip().strip("[]"))
             if not SECTION_REF.match(ref) or ":s" not in ref:
                 raise ToolError(f"invalid ref {ref!r}; expected e.g. CSS2020:s53")
             res = await ctx.retriever.related(ctx.run_id, ref)
             mods = res.get("modifying_units", [])
             refs = res.get("referring_provisions", [])
             _remember(ctx, mods + refs)
+            # rank modifiers by how closely their conditions match this request's facts
+            terms = request_terms(ctx.request)
+            matches = {m["clause_id"]: fact_matches(m.get("text", ""), terms) for m in mods + refs}
+            mods.sort(key=lambda m: -len(matches[m["clause_id"]]))
             out_record = {"ref": ref, "modifying_units": [m["clause_id"] for m in mods],
-                          "referring_provisions": [m["clause_id"] for m in refs]}
+                          "referring_provisions": [m["clause_id"] for m in refs],
+                          "fact_matches": {k: v for k, v in matches.items() if v}}
             struct = ", ".join(u["clause_id"] for u in res.get("section_structure", [])[:40])
-            text = (f"Structure of {ref}: {struct}\n\nProvisos / Explanations ({len(mods)}):\n"
-                    + ("\n\n".join(_fmt_passage(m) for m in mods) or "(none)")
+
+            def fmt(m: dict) -> str:
+                hit = matches[m["clause_id"]]
+                return _fmt_passage(m) + (f"\n>>> MATCHES YOUR FACTS: {', '.join(hit)} <<<" if hit else "")
+
+            text = (f"Structure of {ref}: {struct}\n\nProvisos / Explanations ({len(mods)}), "
+                    f"those matching the facts first:\n"
+                    + ("\n\n".join(fmt(m) for m in mods) or "(none)")
                     + f"\n\nOther provisions referring to this section ({len(refs)}):\n"
-                    + ("\n\n".join(_fmt_passage(m) for m in refs) or "(none)"))
+                    + ("\n\n".join(fmt(m) for m in refs) or "(none)"))
         elif name == "get_request_field":
             f = str(args.get("field", "")).strip()
             if f not in REQUEST_FIELDS:
