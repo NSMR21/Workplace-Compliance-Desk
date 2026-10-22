@@ -14,3 +14,210 @@
  Container compliance-desk-redis-1 Waiting 
  Container compliance-desk-redis-1 Healthy 
  Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-ingest-1 Exited 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-llm-gateway-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-llm-gateway-1 Healthy 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-verifier-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-llm-gateway-1 Waiting 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-verifier-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-llm-gateway-1 Healthy 
+ Container compliance-desk-redis-1 Healthy 
+== w1_u5 (cache=off repeat=0)
+RUN      complete_run                                                                      64     0(0.00%) |   7182    4561   12188   7100 |    0.53        0.00
+RUN      complete_run                                                                         7100   7600   8100   9100   9100   9100  10000  12000  12000  12000  12000     64
+== w1_u10 (cache=off repeat=0)
+RUN      complete_run                                                                      71     0(0.00%) |  14057    6173   19430  15000 |    0.59        0.00
+RUN      complete_run                                                                        15000  15000  15000  16000  16000  17000  18000  19000  19000  19000  19000     71
+== w1_u20 (cache=off repeat=0)
+RUN      complete_run                                                                      72     0(0.00%) |  27611    5671   35574  31000 |    0.60        0.00
+RUN      complete_run                                                                        31000  31000  32000  32000  33000  33000  36000  36000  36000  36000  36000     72
+== w1_u40 (cache=off repeat=0)
+RUN      complete_run                                                                      65     0(0.00%) |  51622   14936   74923  59000 |    0.54        0.00
+RUN      complete_run                                                                        59000  62000  63000  63000  67000  69000  72000  75000  75000  75000  75000     65
+== w1_u60 (cache=off repeat=0)
+RUN      complete_run                                                                      44     0(0.00%) |  81018   47315  114248  79000 |    0.37        0.00
+RUN      complete_run                                                                        80000  93000  99000 102000 109000 112000 114000 114000 114000 114000 114000     44
+ Container compliance-desk-redis-1 Running 
+ Container compliance-desk-verifier-1 Running 
+ Container compliance-desk-llm-gateway-1 Running 
+ Container compliance-desk-worker-1 Running 
+ Container compliance-desk-postgres-1 Running 
+ Container compliance-desk-retriever-1 Running 
+ Container compliance-desk-api-1 Running 
+ Container compliance-desk-worker-3 Creating 
+ Container compliance-desk-worker-2 Creating 
+ Container compliance-desk-worker-3 Created 
+ Container compliance-desk-worker-2 Created 
+ Container compliance-desk-ingest-1 Starting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-ingest-1 Started 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-ingest-1 Waiting 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-ingest-1 Exited 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-llm-gateway-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-llm-gateway-1 Healthy 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-llm-gateway-1 Waiting 
+ Container compliance-desk-verifier-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-verifier-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-llm-gateway-1 Healthy 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-worker-2 Starting 
+ Container compliance-desk-worker-2 Started 
+ Container compliance-desk-worker-3 Starting 
+ Container compliance-desk-worker-3 Started 
+== w3_u5 (cache=off repeat=0)
+RUN      complete_run                                                                      64     0(0.00%) |   7049    5066   11199   7100 |    0.54        0.00
+RUN      complete_run                                                                         7100   7600   7600   8100   8200   9100   9600  11000  11000  11000  11000     64
+== w3_u10 (cache=off repeat=0)
+RUN      complete_run                                                                     131     0(0.00%) |   7019    4553   10136   7100 |    1.09        0.00
+RUN      complete_run                                                                         7100   7600   7700   8100   8600   8800  10000  10000  10000  10000  10000    131
+== w3_u20 (cache=off repeat=0)
+RUN      complete_run                                                                     143     0(0.00%) |  13687    6649   19890  14000 |    1.19        0.00
+RUN      complete_run                                                                        14000  15000  16000  16000  17000  18000  19000  19000  20000  20000  20000    143
+== w3_u40 (cache=off repeat=0)
+RUN      complete_run                                                                     146     0(0.00%) |  26904    7760   36163  29000 |    1.22        0.00
+RUN      complete_run                                                                        29000  30000  31000  31000  32000  33000  34000  34000  36000  36000  36000    146
+== w3_u60 (cache=off repeat=0)
+RUN      complete_run                                                                     130     0(0.00%) |  41946   15032   58331  46000 |    1.09        0.00
+RUN      complete_run                                                                        46000  47000  47000  47000  50000  53000  56000  57000  58000  58000  58000    130
+ Image compliance-desk-locust Building 
+ Image compliance-desk-locust Built 
+ Container compliance-desk-llm-gateway-1 Running 
+ Container compliance-desk-verifier-1 Running 
+ Container compliance-desk-worker-1 Running 
+ Container compliance-desk-api-1 Running 
+ Container compliance-desk-postgres-1 Running 
+ Container compliance-desk-retriever-1 Running 
+ Container compliance-desk-redis-1 Running 
+ Container compliance-desk-worker-2 Stopping 
+ Container compliance-desk-worker-3 Stopping 
+ Container compliance-desk-worker-2 Stopped 
+ Container compliance-desk-worker-2 Removing 
+ Container compliance-desk-worker-2 Removed 
+ Container compliance-desk-worker-3 Stopped 
+ Container compliance-desk-worker-3 Removing 
+ Container compliance-desk-worker-3 Removed 
+ Container compliance-desk-ingest-1 Starting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-ingest-1 Started 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-ingest-1 Waiting 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-ingest-1 Exited 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-llm-gateway-1 Waiting 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-llm-gateway-1 Healthy 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-llm-gateway-1 Waiting 
+ Container compliance-desk-verifier-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-verifier-1 Healthy 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-llm-gateway-1 Healthy 
+== w1_u20_repeat_cacheoff (cache=off repeat=1)
+RUN      complete_run                                                                      63     0(0.00%) |  31702   21420   50885  30000 |    0.53        0.00
+RUN      complete_run                                                                        30000  31000  32000  33000  41000  46000  50000  51000  51000  51000  51000     63
+ Image compliance-desk-locust Building 
+ Image compliance-desk-locust Built 
+ Container compliance-desk-postgres-1 Running 
+ Container compliance-desk-redis-1 Running 
+ Container compliance-desk-ingest-1 Recreate 
+ Container compliance-desk-llm-gateway-1 Recreate 
+ Container compliance-desk-ingest-1 Recreated 
+ Container compliance-desk-retriever-1 Recreate 
+ Container compliance-desk-retriever-1 Recreated 
+ Container compliance-desk-api-1 Recreate 
+ Container compliance-desk-api-1 Recreated 
+ Container compliance-desk-llm-gateway-1 Recreated 
+ Container compliance-desk-verifier-1 Recreate 
+ Container compliance-desk-verifier-1 Recreated 
+ Container compliance-desk-worker-1 Recreate 
+ Container compliance-desk-worker-1 Recreated 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-ingest-1 Starting 
+ Container compliance-desk-ingest-1 Started 
+ Container compliance-desk-ingest-1 Waiting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-llm-gateway-1 Starting 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-llm-gateway-1 Started 
+ Container compliance-desk-ingest-1 Exited 
+ Container compliance-desk-retriever-1 Starting 
+ Container compliance-desk-retriever-1 Started 
+ Container compliance-desk-llm-gateway-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-llm-gateway-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-verifier-1 Starting 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-api-1 Starting 
+ Container compliance-desk-verifier-1 Started 
+ Container compliance-desk-llm-gateway-1 Waiting 
+ Container compliance-desk-verifier-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-api-1 Started 
+ Container compliance-desk-llm-gateway-1 Healthy 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-verifier-1 Healthy 
+ Container compliance-desk-worker-1 Starting 
+ Container compliance-desk-worker-1 Started 
+== w1_u20_repeat_cacheon (cache=on repeat=1)
+RUN      complete_run                                                                    1158     0(0.00%) |     65       5    6654     16 |    9.68        0.00
+RUN      complete_run                                                                           16     18     19     20     23     27     42   1500   6700   6700   6700   1158

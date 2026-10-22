@@ -1,7 +1,7 @@
- Container compliance-desk-retriever-1 Running 
- Container compliance-desk-api-1 Running 
- Container compliance-desk-redis-1 Running 
  Container compliance-desk-postgres-1 Running 
+ Container compliance-desk-retriever-1 Running 
+ Container compliance-desk-redis-1 Running 
+ Container compliance-desk-api-1 Running 
  Container compliance-desk-ingest-1 Starting 
  Container compliance-desk-ingest-1 Started 
  Container compliance-desk-redis-1 Waiting 
@@ -11,24 +11,33 @@
  Container compliance-desk-retriever-1 Waiting 
  Container compliance-desk-postgres-1 Waiting 
  Container compliance-desk-redis-1 Waiting 
- Container compliance-desk-postgres-1 Healthy 
  Container compliance-desk-redis-1 Healthy 
  Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-postgres-1 Healthy 
  Container compliance-desk-api-1 Waiting 
  Container compliance-desk-api-1 Healthy 
- Container locust_w1_u5 Creating 
- Container locust_w1_u5 Created 
-[2026-10-22 14:42:38,808] b9d5d1fcec52/INFO/locust.main: Starting Locust 2.32.4
-Traceback (most recent call last):
-  File "/opt/venv/bin/locust", line 8, in <module>
-    sys.exit(main())
-             ^^^^^^
-  File "/opt/venv/lib/python3.11/site-packages/locust/main.py", line 484, in main
-    os.makedirs(base_csv_dir)
-  File "<frozen os>", line 215, in makedirs
-  File "<frozen os>", line 215, in makedirs
-  File "<frozen os>", line 215, in makedirs
-  [Previous line repeated 2 more times]
-  File "<frozen os>", line 225, in makedirs
-PermissionError: [Errno 13] Permission denied: 'C:'
+ Container compliance-desk-locust-run-a0ef8a483995 Creating 
+ Container compliance-desk-locust-run-a0ef8a483995 Created 
+[2026-10-22 14:49:27,290] 2fca4253e213/INFO/locust.main: Starting Locust 2.32.4
+[2026-10-22 14:49:27,290] 2fca4253e213/INFO/locust.main: Run time limit set to 120 seconds
+[2026-10-22 14:49:27,291] 2fca4253e213/INFO/locust.runners: Ramping to 5 users at a rate of 5.00 per second
+[2026-10-22 14:49:27,292] 2fca4253e213/INFO/locust.runners: All users spawned: {"DeskUser": 5} (5 total users)
+[2026-10-22 14:51:27,079] 2fca4253e213/INFO/locust.main: --run-time limit reached, shutting down
+[2026-10-22 14:51:27,106] 2fca4253e213/INFO/locust.main: Shutting down (exit code 0)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      GET /v1/advisories/{id}                                                          990     0(0.00%) |      4       1      22      4 |    8.28        0.00
+POST     POST /v1/advisories                                                               67     0(0.00%) |     12       5      29     12 |    0.56        0.00
+RUN      complete_run                                                                      64     0(0.00%) |   7182    4561   12188   7100 |    0.53        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                      1121     0(0.00%) |    414       1   12188      5 |    9.37        0.00
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      GET /v1/advisories/{id}                                                                 4      5      5      6      7      7      8      9     22     22     22    990
+POST     POST /v1/advisories                                                                    12     13     14     15     19     20     23     30     30     30     30     67
+RUN      complete_run                                                                         7100   7600   8100   9100   9100   9100  10000  12000  12000  12000  12000     64
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                              5      5      6      7     11   5600   7600   9100  10000  12000  12000   1121
 

@@ -1,0 +1,43 @@
+ Container compliance-desk-retriever-1 Running 
+ Container compliance-desk-redis-1 Running 
+ Container compliance-desk-api-1 Running 
+ Container compliance-desk-postgres-1 Running 
+ Container compliance-desk-ingest-1 Starting 
+ Container compliance-desk-ingest-1 Started 
+ Container compliance-desk-ingest-1 Waiting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-ingest-1 Exited 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-api-1 Waiting 
+ Container compliance-desk-api-1 Healthy 
+ Container compliance-desk-locust-run-18b1c0f479d7 Creating 
+ Container compliance-desk-locust-run-18b1c0f479d7 Created 
+[2026-10-22 15:12:58,841] eb51113edb8e/INFO/locust.main: Starting Locust 2.32.4
+[2026-10-22 15:12:58,841] eb51113edb8e/INFO/locust.main: Run time limit set to 120 seconds
+[2026-10-22 15:12:58,842] eb51113edb8e/INFO/locust.runners: Ramping to 20 users at a rate of 10.00 per second
+[2026-10-22 15:12:59,845] eb51113edb8e/INFO/locust.runners: All users spawned: {"DeskUser": 20} (20 total users)
+[2026-10-22 15:14:58,617] eb51113edb8e/INFO/locust.main: --run-time limit reached, shutting down
+[2026-10-22 15:14:58,632] eb51113edb8e/INFO/locust.main: Shutting down (exit code 0)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      GET /v1/advisories/{id}                                                         4518     0(0.00%) |      7       1      48      6 |   37.72        0.00
+POST     POST /v1/advisories                                                               81     0(0.00%) |     14       4      42     10 |    0.68        0.00
+RUN      complete_run                                                                      63     0(0.00%) |  31702   21420   50885  30000 |    0.53        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                      4662     0(0.00%) |    435       1   50885      6 |   38.92        0.00
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      GET /v1/advisories/{id}                                                                 6      7      9      9     12     15     19     23     47     48     48   4518
+POST     POST /v1/advisories                                                                    10     14     18     25     29     33     36     42     42     42     42     81
+RUN      complete_run                                                                        30000  31000  32000  33000  41000  46000  50000  51000  51000  51000  51000     63
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                              6      8      9     10     13     17     39  29000  44000  51000  51000   4662
+

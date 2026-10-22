@@ -1,34 +1,43 @@
+ Container compliance-desk-api-1 Running 
+ Container compliance-desk-redis-1 Running 
  Container compliance-desk-retriever-1 Running 
  Container compliance-desk-postgres-1 Running 
- Container compliance-desk-redis-1 Running 
- Container compliance-desk-api-1 Running 
  Container compliance-desk-ingest-1 Starting 
  Container compliance-desk-ingest-1 Started 
  Container compliance-desk-redis-1 Waiting 
  Container compliance-desk-ingest-1 Waiting 
  Container compliance-desk-redis-1 Healthy 
  Container compliance-desk-ingest-1 Exited 
- Container compliance-desk-retriever-1 Waiting 
  Container compliance-desk-postgres-1 Waiting 
  Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-retriever-1 Waiting 
  Container compliance-desk-postgres-1 Healthy 
- Container compliance-desk-retriever-1 Healthy 
  Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
  Container compliance-desk-api-1 Waiting 
  Container compliance-desk-api-1 Healthy 
- Container locust_w1_u40 Creating 
- Container locust_w1_u40 Created 
-[2026-10-22 14:43:23,334] eaa82d66976a/INFO/locust.main: Starting Locust 2.32.4
-Traceback (most recent call last):
-  File "/opt/venv/bin/locust", line 8, in <module>
-    sys.exit(main())
-             ^^^^^^
-  File "/opt/venv/lib/python3.11/site-packages/locust/main.py", line 484, in main
-    os.makedirs(base_csv_dir)
-  File "<frozen os>", line 215, in makedirs
-  File "<frozen os>", line 215, in makedirs
-  File "<frozen os>", line 215, in makedirs
-  [Previous line repeated 2 more times]
-  File "<frozen os>", line 225, in makedirs
-PermissionError: [Errno 13] Permission denied: 'C:'
+ Container compliance-desk-locust-run-78fa5201e024 Creating 
+ Container compliance-desk-locust-run-78fa5201e024 Created 
+[2026-10-22 14:56:07,269] bfc1eb738771/INFO/locust.main: Starting Locust 2.32.4
+[2026-10-22 14:56:07,269] bfc1eb738771/INFO/locust.main: Run time limit set to 120 seconds
+[2026-10-22 14:56:07,270] bfc1eb738771/INFO/locust.runners: Ramping to 40 users at a rate of 10.00 per second
+[2026-10-22 14:56:10,276] bfc1eb738771/INFO/locust.runners: All users spawned: {"DeskUser": 40} (40 total users)
+[2026-10-22 14:58:07,058] bfc1eb738771/INFO/locust.main: --run-time limit reached, shutting down
+[2026-10-22 14:58:07,086] bfc1eb738771/INFO/locust.main: Shutting down (exit code 0)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      GET /v1/advisories/{id}                                                         9113     0(0.00%) |      8       1      66      7 |   76.06        0.00
+POST     POST /v1/advisories                                                              104     0(0.00%) |     18       5      39     14 |    0.87        0.00
+RUN      complete_run                                                                      65     0(0.00%) |  51622   14936   74923  59000 |    0.54        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                      9282     0(0.00%) |    370       1   74923      7 |   77.47        0.00
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      GET /v1/advisories/{id}                                                                 7      9     10     11     14     18     27     39     65     66     66   9113
+POST     POST /v1/advisories                                                                    14     24     27     29     33     37     39     39     39     39     39    104
+RUN      complete_run                                                                        59000  62000  63000  63000  67000  69000  72000  75000  75000  75000  75000     65
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                              7      9     10     11     14     19     37     57  64000  75000  75000   9282
 

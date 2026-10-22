@@ -1,11 +1,11 @@
- Container compliance-desk-api-1 Running 
  Container compliance-desk-redis-1 Running 
- Container compliance-desk-retriever-1 Running 
  Container compliance-desk-postgres-1 Running 
+ Container compliance-desk-retriever-1 Running 
+ Container compliance-desk-api-1 Running 
  Container compliance-desk-ingest-1 Starting 
  Container compliance-desk-ingest-1 Started 
- Container compliance-desk-ingest-1 Waiting 
  Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-ingest-1 Waiting 
  Container compliance-desk-redis-1 Healthy 
  Container compliance-desk-ingest-1 Exited 
  Container compliance-desk-retriever-1 Waiting 
@@ -16,19 +16,28 @@
  Container compliance-desk-postgres-1 Healthy 
  Container compliance-desk-api-1 Waiting 
  Container compliance-desk-api-1 Healthy 
- Container locust_w3_u60 Creating 
- Container locust_w3_u60 Created 
-[2026-10-22 14:45:18,084] 7d86a2a64467/INFO/locust.main: Starting Locust 2.32.4
-Traceback (most recent call last):
-  File "/opt/venv/bin/locust", line 8, in <module>
-    sys.exit(main())
-             ^^^^^^
-  File "/opt/venv/lib/python3.11/site-packages/locust/main.py", line 484, in main
-    os.makedirs(base_csv_dir)
-  File "<frozen os>", line 215, in makedirs
-  File "<frozen os>", line 215, in makedirs
-  File "<frozen os>", line 215, in makedirs
-  [Previous line repeated 2 more times]
-  File "<frozen os>", line 225, in makedirs
-PermissionError: [Errno 13] Permission denied: 'C:'
+ Container compliance-desk-locust-run-7037ca6d5a12 Creating 
+ Container compliance-desk-locust-run-7037ca6d5a12 Created 
+[2026-10-22 15:10:04,811] bd5b8132ba94/INFO/locust.main: Starting Locust 2.32.4
+[2026-10-22 15:10:04,811] bd5b8132ba94/INFO/locust.main: Run time limit set to 120 seconds
+[2026-10-22 15:10:04,812] bd5b8132ba94/INFO/locust.runners: Ramping to 60 users at a rate of 10.00 per second
+[2026-10-22 15:10:09,818] bd5b8132ba94/INFO/locust.runners: All users spawned: {"DeskUser": 60} (60 total users)
+[2026-10-22 15:12:04,599] bd5b8132ba94/INFO/locust.main: --run-time limit reached, shutting down
+[2026-10-22 15:12:04,616] bd5b8132ba94/INFO/locust.main: Shutting down (exit code 0)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      GET /v1/advisories/{id}                                                        13443     0(0.00%) |      8       1      63      7 |  112.25        0.00
+POST     POST /v1/advisories                                                              187     0(0.00%) |     18       4     102     12 |    1.56        0.00
+RUN      complete_run                                                                     130     0(0.00%) |  41946   15032   58331  46000 |    1.09        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                     13760     0(0.00%) |    405       1   58331      7 |  114.89        0.00
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      GET /v1/advisories/{id}                                                                 7      9     11     12     17     23     32     38     55     63     64  13443
+POST     POST /v1/advisories                                                                    12     17     21     28     46     52     72     96    100    100    100    187
+RUN      complete_run                                                                        46000  47000  47000  47000  50000  53000  56000  57000  58000  58000  58000    130
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                              7      9     11     13     18     25     39     63  49000  57000  58000  13760
 

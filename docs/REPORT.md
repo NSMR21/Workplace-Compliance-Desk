@@ -134,8 +134,9 @@ embeddings are cached in Redis.
 vanished ones. An unchanged corpus embeds **0 of 1,015** chunks. `ingest reembed --doc PGA1972`
 re-embeds one statute. A model change re-embeds everything, because `embed_model` changes.
 
-**Index facts (first build):** 1,015 chunks (CoSS 839, POSH 90, PGA 86). Parsing took about 3 s
-and embedding about 40 s on CPU. Freshness and throughput are exported as Prometheus metrics
+**Index facts:** 1,015 chunks (CoSS 839, POSH 90, PGA 86). A forced full build parses in 0.37 s
+(about 2,760 chunks/s) and embeds in 17.5 s (**58 chunks/s on CPU**), 27.7 s end to end. An
+unchanged rebuild embeds 0 chunks in about 12 s, mostly start-up. Freshness and throughput are exported as Prometheus metrics
 (`index_built_timestamp_seconds`, `index_age_seconds`, `ingest_throughput_chunks_per_second`,
 `index_document_info{doc_id,sha256,status}`).
 
@@ -290,7 +291,119 @@ The levers, in order of effect:
 Per-client rate limits (20/min, 500/day) bound the spend any single client can cause. At
 $0.011/run, one client looping at the limit costs at most about $5.50/day.
 
-<!-- LOADTEST -->
+## 6. Load test
+
+### Target (declared before measuring)
+
+[SLO.md](SLO.md), committed in the first commit (`5de7756`), before any load test: **p95 of a
+complete run (submission → final result) ≤ 30 s**, error rate < 1 %, at up to **2 runs/s**,
+measured with the LLM replaced by `llm-stub` (fixed responses; log-normal delay, median 1.2 s per
+call).
+
+### Method
+
+* Locust (`loadtest/locustfile.py`). Each user submits, polls every 0.5 s until completion, and
+  records a custom request `RUN complete_run` timed from submission to completion. Think time is
+  1–3 s.
+* Every question carries a unique suffix, and the caches are off, so every run executes the full
+  agent path: about 5 model calls and 4 tool calls.
+* 2 minutes per point. Default configuration: `WORKER_CONCURRENCY=4` runs per worker, gateway
+  `LLM_MAX_CONCURRENCY=8`.
+* `bash scripts/loadtest.sh`. Raw summaries are in `loadtest/results/*.log`.
+* Host: one laptop (20 logical cores) running all services.
+
+### Results: `--scale worker=1` vs `--scale worker=3` (A7)
+
+| users | 1 worker: runs/s | p50 | **p95** | 3 workers: runs/s | p50 | **p95** |
+|---|---|---|---|---|---|---|
+| 5 | 0.53 | 7.1 s | **9.1 s** ✓ | 0.53 | 7.1 s | **9.1 s** ✓ |
+| 10 | 0.59 | 15.0 s | **17.0 s** ✓ | 1.09 | 7.1 s | **8.8 s** ✓ |
+| 20 | 0.60 | 31.0 s | **33.0 s** ✗ | 1.19 | 14.0 s | **18.0 s** ✓ |
+| 40 | 0.54 | 59.0 s | **69.0 s** ✗ | 1.22 | 29.0 s | **33.0 s** ✗ |
+| 60 | 0.37 | 80.0 s | **112.0 s** ✗ | 1.08 | 46.0 s | **53.0 s** ✗ |
+
+There were **0 failed requests** across all points. The submission call (`POST`) stayed at
+p95 ≤ 60 ms throughout.
+
+**Where the target fails:**
+* With 1 worker, at **20 concurrent users** (p95 33 s). Throughput is flat at about 0.6 runs/s.
+* With 3 workers, at **40 concurrent users** (p95 33 s). Throughput is flat at about 1.2 runs/s.
+
+**Is the declared target met?** **Not with the default configuration.** Maximum throughput with 3
+workers is 1.2 runs/s, below the declared 2 runs/s. It **is** met after removing the bottleneck
+identified below (5 workers, gateway concurrency 32: **2.96 runs/s at p95 13 s**).
+
+### Bottleneck analysis
+
+Throughput plateaus while latency grows linearly with users. That is a queue in front of a fixed
+number of servers. The plateaus match a simple capacity model exactly:
+
+* **1 worker:** 4 concurrent runs (`WORKER_CONCURRENCY`). One run takes about 7 s of work, so the
+  cap is 4 / 7 ≈ **0.57 runs/s**. Measured: 0.60. **The worker is the bottleneck.** Scaling
+  workers helps.
+* **3 workers:** 12 concurrent runs, but every model call goes through the gateway, which allows
+  `LLM_MAX_CONCURRENCY=8` concurrent provider calls. A run makes about 5.5 calls of about 1.2 s,
+  so the cap is 8 / (5.5 × 1.2 s) ≈ **1.21 runs/s**. Measured: 1.22. **The bottleneck moved to the
+  LLM gateway's concurrency limit.** Adding a 4th worker would not help.
+
+**Confirmation experiment** (same 40 users, only the limits changed):
+
+| config | runs/s | p50 | p95 | SLO |
+|---|---|---|---|---|
+| 3 workers, gateway concurrency 8 (default) | 1.22 | 29 s | 33 s | ✗ |
+| 3 workers, gateway concurrency **32** | 1.78 | 20 s | 23 s | ✓ |
+| **5 workers**, gateway concurrency 32 | **2.96** | 11 s | **13 s** | ✓ at 2.96 runs/s |
+
+Raising the gateway limit moved the plateau, so the hypothesis is confirmed. With 3 workers and
+gateway 32 the cap is the workers again (12 concurrent runs / about 6.7 s per run ≈ 1.8 runs/s,
+measured 1.78). With 5 workers it reaches 2.96 runs/s.
+
+**Why the default limit of 8 stays:** it protects a free-tier provider's rate limit. Against a real
+provider the limit should be set from the provider's quota, not raised to make a load test pass.
+Beyond that point the provider's rate limit, not our system, is the real bottleneck. The circuit
+breaker and the degrade path (section 9) define what happens there. The retriever, Postgres and
+Redis were never the limit: their latency stayed flat (tool steps of a few milliseconds in the
+traces).
+
+## 7. Caching (D7)
+
+| Cache | Key | Invalidated by | Why |
+|---|---|---|---|
+| Whole run (api) | hash of question + facts + index version + prompt versions | a new index or prompt version; TTL 24 h | HR questions repeat ("is gratuity payable after 5 years?"). Only **verified answers** are cached; escalations and degraded results are never cached. |
+| Model response (gateway) | model + messages + params, temperature 0 only | TTL 24 h | identical agent steps, e.g. the intake of a repeated question |
+| Retrieval result (retriever) | index version + mode + query + filters | index rebuild | the agent re-asks similar queries |
+| Query embedding (retriever) | model + text | model change | an embedding is deterministic |
+
+**Measured effect** (20 users, 1 worker, 2 min, the same 8 questions repeated):
+
+| | caches off | caches on | effect |
+|---|---|---|---|
+| complete-run p95 | 46.0 s | **0.027 s** | −99.9 % |
+| complete-run p50 | 30.0 s | 0.016 s | |
+| runs completed in 2 min | 63 | 1,158 | 18× |
+| cache hit rate (whole run) | 0 % | 98.9 % (1,145 / 1,158) | |
+| model cost per run | $0.00321 | **$0.000009** | −99.7 % |
+
+The 13 cache misses were the first run of each question (plus a few that were in flight at the
+same time). With unique questions (section 6) the whole-run cache never hits, so the figures there
+show the system without caching. Cached results carry `cache_hit: true` and keep their own run id
+and audit row.
+
+**Rate limiting** is a per-client token bucket (20/min, burst 10) plus a daily run budget of 500,
+held in Redis so it is consistent across API replicas. It is checked before validation, so even
+malformed traffic is throttled. Cache hits are not charged against the budget. The load tests
+raised the limits through environment variables only.
+
+## 12. Live quality and feedback (L6)
+
+* `POST /v1/advisories/{id}/feedback` stores `satisfactory` + `reason_code` + an optional
+  comment. `GET /v1/feedback/summary` aggregates by reason, route and day. The web client has
+  Yes/No buttons.
+* `LIVE_EVAL_SAMPLE_RATE` (default 25 %) of completed live runs are scored by the worker with the
+  **same** metric definitions as the offline evaluation (`cdesk/quality.py`, judge prompt
+  `judge.v1`). Scores go to the `live_scores` table (`GET /v1/quality/live`, hourly series) and to
+  the Prometheus histograms charted in Grafana's *Live quality* panel, so quality can be watched
+  over time next to latency and cost.
 
 ## 8. Guardrails (L4)
 
