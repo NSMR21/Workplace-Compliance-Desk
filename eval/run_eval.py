@@ -178,7 +178,7 @@ async def main() -> None:
     ap.add_argument("--label", default="run")
     ap.add_argument("--only", default="", help="comma-separated scenario ids (prefix match)")
     ap.add_argument("--concurrency", type=int, default=3)
-    ap.add_argument("--reuse", default="", help="JSON file {scenario_id: run_id}: re-score existing runs")
+    ap.add_argument("--reuse", default="", help="JSON (inline or file) {scenario_id: run_id}: re-score existing runs")
     a = ap.parse_args()
     scs = yaml.safe_load(open(a.scenarios))["scenarios"]
     if a.only:
@@ -194,7 +194,7 @@ async def main() -> None:
         f"retrieval={a.retrieval_mode or 'configured'}")
     sem = asyncio.Semaphore(a.concurrency)
     async with httpx.AsyncClient(timeout=60) as http:
-        reuse = json.load(open(a.reuse)) if a.reuse else {}
+        reuse = (json.loads(a.reuse) if a.reuse.lstrip().startswith("{") else json.load(open(a.reuse))) if a.reuse else {}
         rows = await asyncio.gather(*(run_one(http, s, headers, sem, reuse) for s in scs))
     summ = summarise(list(rows))
     log("\n| metric | value |\n|---|---|\n" + "\n".join(f"| {k} | {v} |" for k, v in summ.items()))

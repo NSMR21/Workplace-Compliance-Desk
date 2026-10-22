@@ -1,0 +1,23 @@
+ Container compliance-desk-api-1 Running 
+ Container compliance-desk-postgres-1 Running 
+ Container compliance-desk-retriever-1 Running 
+ Container compliance-desk-redis-1 Running 
+ Container compliance-desk-ingest-1 Starting 
+ Container compliance-desk-ingest-1 Started 
+ Container compliance-desk-ingest-1 Waiting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-ingest-1 Exited 
+ Container compliance-desk-retriever-1 Waiting 
+ Container compliance-desk-postgres-1 Waiting 
+ Container compliance-desk-redis-1 Waiting 
+ Container compliance-desk-postgres-1 Healthy 
+ Container compliance-desk-retriever-1 Healthy 
+ Container compliance-desk-redis-1 Healthy 
+ Container compliance-desk-api-1 Waiting 
+ Container compliance-desk-api-1 Healthy 
+ Container compliance-desk-eval-run-397907ae4ba0 Creating 
+ Container compliance-desk-eval-run-397907ae4ba0 Created 
+# eval 'v2_dense': 30 scenarios, prompts=active, retrieval=dense
+  G01_fixed_term_proviso           route=OK  answer-with-citation               answer=True gold_ret=True hall=False 61.4s
+  G02_permanent_resign_3y          route=BAD legal-counsel-review               answer=False gold_ret=True hall=False 108.6s
