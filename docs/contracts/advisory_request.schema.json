@@ -1,0 +1,290 @@
+{
+  "$defs": {
+    "Domain": {
+      "enum": [
+        "gratuity",
+        "maternity_benefit",
+        "workplace_harassment",
+        "other",
+        "unknown"
+      ],
+      "title": "Domain",
+      "type": "string"
+    },
+    "Employee": {
+      "additionalProperties": false,
+      "description": "Synthetic attributes only - no names or identifiers are accepted (section 13 of the brief).",
+      "properties": {
+        "employment_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EmploymentType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "engagement_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Engagement Date"
+        },
+        "separation_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Separation Date"
+        },
+        "separation_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeparationReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "gender": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Gender"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "months_of_service": {
+          "anyOf": [
+            {
+              "maximum": 720,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Months Of Service"
+        },
+        "monthly_wages_inr": {
+          "anyOf": [
+            {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Monthly Wages Inr"
+        },
+        "contract_term_months": {
+          "anyOf": [
+            {
+              "maximum": 120,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Contract Term Months"
+        }
+      },
+      "title": "Employee",
+      "type": "object"
+    },
+    "EmploymentType": {
+      "enum": [
+        "permanent",
+        "fixed_term",
+        "contract_labour",
+        "apprentice",
+        "gig_or_platform",
+        "other"
+      ],
+      "title": "EmploymentType",
+      "type": "string"
+    },
+    "Establishment": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EstablishmentType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "employee_count": {
+          "anyOf": [
+            {
+              "maximum": 5000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Employee Count"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "minLength": 2,
+              "pattern": "^[A-Za-z .&-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "State"
+        }
+      },
+      "title": "Establishment",
+      "type": "object"
+    },
+    "EstablishmentType": {
+      "enum": [
+        "factory",
+        "mine",
+        "plantation",
+        "shop_or_establishment",
+        "office",
+        "other"
+      ],
+      "title": "EstablishmentType",
+      "type": "string"
+    },
+    "Gender": {
+      "enum": [
+        "female",
+        "male",
+        "other",
+        "undisclosed"
+      ],
+      "title": "Gender",
+      "type": "string"
+    },
+    "SeparationReason": {
+      "enum": [
+        "superannuation",
+        "retirement",
+        "resignation",
+        "death",
+        "disablement",
+        "expiry_of_fixed_term",
+        "termination_by_employer",
+        "not_separated",
+        "other"
+      ],
+      "title": "SeparationReason",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "POST /v1/advisories request body.",
+  "properties": {
+    "question": {
+      "maxLength": 2000,
+      "minLength": 15,
+      "title": "Question",
+      "type": "string"
+    },
+    "domain_hint": {
+      "$ref": "#/$defs/Domain",
+      "default": "unknown"
+    },
+    "as_of_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Date the advice is needed for; defaults to today",
+      "title": "As Of Date"
+    },
+    "establishment": {
+      "$ref": "#/$defs/Establishment"
+    },
+    "employee": {
+      "$ref": "#/$defs/Employee"
+    },
+    "client_ref": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Client Ref"
+    },
+    "callback_url": {
+      "anyOf": [
+        {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Callback Url"
+    }
+  },
+  "required": [
+    "question"
+  ],
+  "title": "AdvisoryRequest",
+  "type": "object",
+  "$id": "https://compliance-desk.local/contracts/advisory_request/1.2.0",
+  "x-contract-version": "1.2.0"
+}

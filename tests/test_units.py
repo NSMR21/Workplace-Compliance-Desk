@@ -136,3 +136,15 @@ def test_citation_checks():
                            {"text": "y", "citations": [{"clause_id": "B:s2", "quote": "old repealed rule"}]},
                            {"text": "z", "citations": [{"clause_id": "C:s3", "quote": "anything"}]}], retrieved)
     assert [r["ok"] for r in res] == [True, False, False]
+
+
+# ------------------------------------------------------------------ fact matching ---------------
+def test_fact_matching_flags_the_s53_proviso(chunks):
+    from cdesk.facts import fact_matches, request_terms
+
+    req = {"question": "Fixed-term contract of 18 months completed. Is gratuity payable?",
+           "employee": {"employment_type": "fixed_term", "separation_reason": "expiry_of_fixed_term"}}
+    terms = request_terms(req)
+    hits = fact_matches(chunks["CSS2020:s53(1):proviso2"]["metadata"]["body"], terms)
+    assert "expiration of fixed term" in hits
+    assert fact_matches(chunks["CSS2020:s53(1):proviso1"]["metadata"]["body"], terms) == []  # working journalists

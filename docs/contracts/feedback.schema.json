@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "satisfactory": {
+      "title": "Satisfactory",
+      "type": "boolean"
+    },
+    "reason_code": {
+      "enum": [
+        "correct",
+        "wrong_law",
+        "missing_exception",
+        "bad_citation",
+        "should_escalate",
+        "unnecessary_escalation",
+        "unclear",
+        "other"
+      ],
+      "title": "Reason Code",
+      "type": "string"
+    },
+    "comment": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Comment"
+    }
+  },
+  "required": [
+    "satisfactory",
+    "reason_code"
+  ],
+  "title": "Feedback",
+  "type": "object",
+  "$id": "https://compliance-desk.local/contracts/feedback/1.2.0",
+  "x-contract-version": "1.2.0"
+}

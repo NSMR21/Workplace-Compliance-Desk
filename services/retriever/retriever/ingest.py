@@ -141,6 +141,14 @@ def build(force: bool = False, only_doc: str | None = None) -> dict:
         "throughput_chunks_per_s": round(len(to_embed) / t_embed, 2) if to_embed and t_embed > 0 else None,
         "parse_throughput_chunks_per_s": round(len(all_chunks) / t_parse, 2) if t_parse > 0 else None,
     }
+    # an incremental no-op build has no embedding throughput; keep the last measured one
+    prev_p = Path(s.index_dir) / "index_meta.json"
+    if meta["throughput_chunks_per_s"] is None and prev_p.exists():
+        prev = json.loads(prev_p.read_text())
+        meta["throughput_chunks_per_s"] = prev.get("throughput_chunks_per_s")
+        meta["last_full_embed"] = prev.get("last_full_embed")
+    elif to_embed:
+        meta["last_full_embed"] = {"at": meta["built_at"], "chunks": len(to_embed), "embed_seconds": meta["embed_seconds"]}
     (Path(s.index_dir) / "index_meta.json").write_text(json.dumps(meta, indent=2))
     # A plain-JSON copy of the chunk table: lets the API/verifier/eval resolve clause ids and lets
     # a reviewer inspect exactly what was indexed.

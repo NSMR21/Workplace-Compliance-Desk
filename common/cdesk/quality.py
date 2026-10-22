@@ -86,7 +86,8 @@ async def score_run(question: str, result: dict, retrieved: dict[str, dict],
     assertions = result.get("assertions") or []
     checks = citation_checks(assertions, retrieved)
     entail = {e.get("index"): e.get("verdict") for e in
-              ((result.get("verification") or {}).get("checks") or {}).get("entailment", [])}
+              (((result.get("verification") or {}).get("checks") or {}).get("entailment") or [])
+              if isinstance(e, dict)}
     grounded_flags = [c["ok"] and entail.get(c["index"], "supported") == "supported" for c in checks]
     groundedness = (sum(grounded_flags) / len(grounded_flags)) if grounded_flags else None
 

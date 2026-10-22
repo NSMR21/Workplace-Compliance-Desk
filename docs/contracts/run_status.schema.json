@@ -1,0 +1,274 @@
+{
+  "$defs": {
+    "AdvisoryResult": {
+      "properties": {
+        "route": {
+          "$ref": "#/$defs/Route"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "domain": {
+          "title": "Domain",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "assertions": {
+          "items": {
+            "$ref": "#/$defs/Assertion"
+          },
+          "title": "Assertions",
+          "type": "array"
+        },
+        "missing_details": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Details",
+          "type": "array"
+        },
+        "escalation": {
+          "$ref": "#/$defs/Escalation"
+        },
+        "verification": {
+          "$ref": "#/$defs/Verification"
+        },
+        "degraded": {
+          "default": false,
+          "title": "Degraded",
+          "type": "boolean"
+        },
+        "completed": {
+          "default": true,
+          "title": "Completed",
+          "type": "boolean"
+        },
+        "prompt_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Prompt Versions",
+          "type": "object"
+        },
+        "disclaimer": {
+          "default": "This is a cited advisory, not a legal opinion. A qualified professional must review it before any decision is taken.",
+          "title": "Disclaimer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "route",
+        "basis",
+        "domain",
+        "summary",
+        "escalation",
+        "verification"
+      ],
+      "title": "AdvisoryResult",
+      "type": "object"
+    },
+    "Assertion": {
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "title": "Citations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "citations"
+      ],
+      "title": "Assertion",
+      "type": "object"
+    },
+    "Citation": {
+      "properties": {
+        "clause_id": {
+          "title": "Clause Id",
+          "type": "string"
+        },
+        "statute": {
+          "title": "Statute",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "clause_id",
+        "statute",
+        "label",
+        "status",
+        "quote"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
+    "Escalation": {
+      "properties": {
+        "required": {
+          "title": "Required",
+          "type": "boolean"
+        },
+        "to": {
+          "default": "none",
+          "enum": [
+            "legal-counsel",
+            "none"
+          ],
+          "title": "To",
+          "type": "string"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "required"
+      ],
+      "title": "Escalation",
+      "type": "object"
+    },
+    "Route": {
+      "enum": [
+        "answer-with-citation",
+        "request-more-establishment-detail",
+        "legal-counsel-review"
+      ],
+      "title": "Route",
+      "type": "string"
+    },
+    "Verification": {
+      "properties": {
+        "verdict": {
+          "enum": [
+            "pass",
+            "revise",
+            "escalate",
+            "not_run",
+            "unavailable"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "checks": {
+          "additionalProperties": true,
+          "title": "Checks",
+          "type": "object"
+        },
+        "attempts": {
+          "default": 0,
+          "title": "Attempts",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "verdict"
+      ],
+      "title": "Verification",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "running",
+        "completed",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    },
+    "correlation_id": {
+      "title": "Correlation Id",
+      "type": "string"
+    },
+    "trace_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Trace Id"
+    },
+    "cache_hit": {
+      "default": false,
+      "title": "Cache Hit",
+      "type": "boolean"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AdvisoryResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    }
+  },
+  "required": [
+    "run_id",
+    "status",
+    "created_at",
+    "updated_at",
+    "correlation_id"
+  ],
+  "title": "RunStatus",
+  "type": "object",
+  "$id": "https://compliance-desk.local/contracts/run_status/1.2.0",
+  "x-contract-version": "1.2.0"
+}

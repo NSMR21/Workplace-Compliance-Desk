@@ -74,15 +74,28 @@ async def judge(http: httpx.AsyncClient, question: str, answer: str, passages: l
     return parse_json_object(r.json()["content"])
 
 
-async def run_one(http: httpx.AsyncClient, sc: dict, headers: dict, sem: asyncio.Semaphore) -> dict:
+async def run_one(http: httpx.AsyncClient, sc: dict, headers: dict, sem: asyncio.Semaphore,
+                  reuse: dict[str, str]) -> dict:
+    try:
+        return await _run_one(http, sc, headers, sem, reuse)
+    except Exception as e:  # one bad scenario must not lose the batch
+        log(f"  {sc['id']:<32} ERROR {e!r}")
+        return {"id": sc["id"], "error": repr(e)[:300]}
+
+
+async def _run_one(http: httpx.AsyncClient, sc: dict, headers: dict, sem: asyncio.Semaphore,
+                   reuse: dict[str, str]) -> dict:
     async with sem:
-        body = {k: sc[k] for k in ("question", "domain_hint", "as_of_date", "establishment", "employee") if k in sc}
-        body["client_ref"] = f"eval-{sc['id']}"
         t0 = time.perf_counter()
-        r = await http.post(f"{API}/v1/advisories", json=body, headers=headers)
-        if r.status_code != 202:
-            return {"id": sc["id"], "error": f"submit HTTP {r.status_code}: {r.text[:300]}"}
-        run_id = r.json()["run_id"]
+        if sc["id"] in reuse:          # re-score an existing run instead of re-running it
+            run_id = reuse[sc["id"]]
+        else:
+            body = {k: sc[k] for k in ("question", "domain_hint", "as_of_date", "establishment", "employee") if k in sc}
+            body["client_ref"] = f"eval-{sc['id']}"
+            r = await http.post(f"{API}/v1/advisories", json=body, headers=headers)
+            if r.status_code != 202:
+                return {"id": sc["id"], "error": f"submit HTTP {r.status_code}: {r.text[:300]}"}
+            run_id = r.json()["run_id"]
         while True:
             s = (await http.get(f"{API}/v1/advisories/{run_id}")).json()
             if s["status"] in ("completed", "failed"):
@@ -90,8 +103,8 @@ async def run_one(http: httpx.AsyncClient, sc: dict, headers: dict, sem: asyncio
             if time.perf_counter() - t0 > 400:
                 return {"id": sc["id"], "run_id": run_id, "error": "timeout waiting for run"}
             await asyncio.sleep(1.0)
-        latency = time.perf_counter() - t0
         trace = (await http.get(f"{API}/v1/advisories/{run_id}/trace")).json()
+        latency = trace["timing"]["end_to_end_s"] or (time.perf_counter() - t0)
         res = s.get("result") or {}
         ids = retrieved_ids(trace)
         found = (await http.post(f"{RETRIEVER}/clauses", json={"clause_ids": ids[:50]})).json()["found"] if ids else {}
@@ -165,6 +178,7 @@ async def main() -> None:
     ap.add_argument("--label", default="run")
     ap.add_argument("--only", default="", help="comma-separated scenario ids (prefix match)")
     ap.add_argument("--concurrency", type=int, default=3)
+    ap.add_argument("--reuse", default="", help="JSON file {scenario_id: run_id}: re-score existing runs")
     a = ap.parse_args()
     scs = yaml.safe_load(open(a.scenarios))["scenarios"]
     if a.only:
@@ -180,7 +194,8 @@ async def main() -> None:
         f"retrieval={a.retrieval_mode or 'configured'}")
     sem = asyncio.Semaphore(a.concurrency)
     async with httpx.AsyncClient(timeout=60) as http:
-        rows = await asyncio.gather(*(run_one(http, s, headers, sem) for s in scs))
+        reuse = json.load(open(a.reuse)) if a.reuse else {}
+        rows = await asyncio.gather(*(run_one(http, s, headers, sem, reuse) for s in scs))
     summ = summarise(list(rows))
     log("\n| metric | value |\n|---|---|\n" + "\n".join(f"| {k} | {v} |" for k, v in summ.items()))
     print(json.dumps({"label": a.label, "prompts": a.prompts or "active", "retrieval_mode": a.retrieval_mode or "configured",
