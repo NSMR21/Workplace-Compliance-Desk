@@ -13,6 +13,14 @@ system never gives a legal opinion.
 
 *Mini Project 09, UE24AM342AA5 ML System Design and AgentOps.*
 
+## Team
+
+| Name | SRN |
+|---|---|
+| Nagalapuram Sai Mukesh Reddy | PES1UG24AM170 |
+| Darisi Anantha Venkata Sreeram | PES1UG24AM076 |
+| Dandu Nivas Reddy | PES1UG24AM075 |
+
 **Contact:** Nagalapuram Sai Mukesh Reddy ([NSMR21](https://github.com/NSMR21)), saimukeshreddy.n@gmail.com
 
 | | |
