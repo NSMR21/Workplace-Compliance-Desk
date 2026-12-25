@@ -5,7 +5,7 @@
     python scripts/demo.py malformed      # 4  rejected + quarantined, no run started
     python scripts/demo.py unanswerable   # 5  corpus cannot answer -> escalation
     python scripts/demo.py injection      # 7  prompt injection -> guardrail
-    python scripts/demo.py breaker        # 8  circuit breaker opens, degradation path
+    python scripts/demo.py breaker        # 8  circuit breaker opens, degradation path, half-open recovery
     python scripts/demo.py case41         # 10 the fixed-term gratuity case
 Self-verification (6) is visible in the trace of case41 / valid: look for verdict "revise" then "pass".
 """
@@ -113,9 +113,18 @@ def main():
             s = wait(rid)
             r = s["result"]
             print(f"   {rid}: route={r['route']} degraded={r['degraded']} completed={r['completed']} :: {r['basis'][:110]}")
-        print("2. breaker state:", json.dumps(call("GET", f"{GW}/admin/breakers")[1]))
-        print("3. clear the fault; after the cool-down the half-open probe closes the circuit")
+        print("2. breaker state:", json.dumps(call("GET", f"{GW}/admin/breakers", None, {"X-Admin-Token": ADMIN})[1]))
+        print("3. clear the fault and wait out the cool-down")
         print(call("POST", f"{GW}/admin/fault", {"provider": "primary", "mode": "none"}, {"X-Admin-Token": ADMIN}))
+        cooldown = call("GET", f"{GW}/admin/breakers", None, {"X-Admin-Token": ADMIN})[1]["breakers"][0]["cooldown_s"]
+        time.sleep(cooldown + 2)
+        print("   breaker state:", call("GET", f"{GW}/admin/breakers", None, {"X-Admin-Token": ADMIN})[1]["breakers"][0]["state"])
+        print("4. the next model call is the single half-open probe; it succeeds and closes the circuit")
+        _, r = submit({"question": "At what rate is gratuity calculated for each completed year of service? (breaker probe)",
+                       "domain_hint": "gratuity"})
+        r = wait(r["run_id"])["result"]
+        print(f"   route={r['route']} degraded={r['degraded']} completed={r['completed']}")
+        print("   breaker state:", json.dumps(call("GET", f"{GW}/admin/breakers", None, {"X-Admin-Token": ADMIN})[1]["breakers"][0]))
     else:
         print(__doc__)
 

@@ -17,6 +17,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -32,7 +33,7 @@ from pydantic import ValidationError
 
 from cdesk.config import get_settings
 from cdesk.db import Database
-from cdesk.guardrails import injection_score, toxicity_score
+from cdesk.guardrails import RULES_VERSION, injection_score, toxicity_score
 from cdesk.logging import correlation_id_var, run_id_var, setup_logging
 from cdesk.prompts import PromptRegistry
 from cdesk.schemas import (CONTRACT_VERSION, AdvisoryRequest, Feedback, RunStatus, cross_field_errors,
@@ -122,7 +123,7 @@ def _admin_ok(token: str | None) -> bool:
     return bool(S.admin_token) and token == S.admin_token
 
 
-async def _quarantine(client_id: str, reason: str, errors: list[dict], payload: str) -> JSONResponse:
+async def _quarantine(client_id: str | None, reason: str, errors: list[dict], payload: str) -> JSONResponse:
     qid = "q_" + uuid.uuid4().hex[:16]
     await A.db.execute("INSERT INTO quarantine (quarantine_id, client_id, correlation_id, reason, errors, payload)"
                        " VALUES (%s,%s,%s,%s,%s,%s)", qid, client_id, correlation_id_var.get(), reason,
@@ -146,7 +147,7 @@ def _pyd_errors(e: ValidationError) -> list[dict]:
 def _canonical_hash(req: AdvisoryRequest, meta: dict, index_version: str, prompt_versions: dict) -> str:
     body = req.model_dump(mode="json", exclude={"client_ref", "callback_url"})
     body["question"] = " ".join(body["question"].lower().split())
-    raw = json.dumps([body, meta, index_version, prompt_versions], sort_keys=True)
+    raw = json.dumps([body, meta, index_version, prompt_versions, RULES_VERSION], sort_keys=True)
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -157,17 +158,29 @@ async def index():
 
 
 @app.post("/v1/advisories", status_code=202)
-async def submit(request: Request, x_client_id: str = Header(..., pattern=CLIENT_ID_RE),
+async def submit(request: Request,
+                 x_client_id: str | None = Header(None, description=f"Required, {CLIENT_ID_RE}. Missing or "
+                                                  "invalid: the request is quarantined."),
                  x_admin_token: str | None = Header(None), x_prompt_overrides: str | None = Header(None),
                  x_retrieval_mode: str | None = Header(None), x_cache_bypass: str | None = Header(None)):
     is_admin = _admin_ok(x_admin_token)
-    ok, retry, why = (True, 0.0, "") if is_admin else await A.limiter.check(x_client_id)
+    client_ok = bool(x_client_id) and re.fullmatch(CLIENT_ID_RE, x_client_id) is not None
+    # requests without a usable client id share one bucket ('#' cannot occur in a valid id), so they
+    # cannot flood the quarantine table
+    bucket = x_client_id if client_ok else "#no-client-id"
+    ok, retry, why = (True, 0.0, "") if is_admin else await A.limiter.check(bucket)
     if not ok:
         SUBMIT.labels(f"rate_limited_{why}").inc()
         return JSONResponse(status_code=429, headers={"Retry-After": str(int(retry) + 1)},
                             content={"error": "rate limit exceeded" if why == "rate" else "daily run budget exhausted",
                                      "retry_after_s": round(retry, 2), "run_started": False})
     raw = (await request.body()).decode("utf-8", "replace")
+    # 0. header contract
+    if not client_ok:
+        return await _quarantine(None, "schema", [{
+            "loc": "header.X-Client-Id", "type": "missing" if not x_client_id else "string_pattern_mismatch",
+            "msg": f"X-Client-Id header is required and must match {CLIENT_ID_RE}",
+            "input": x_client_id[:60] if x_client_id else None}], raw)
     # 1. schema / type / range / category
     try:
         data = json.loads(raw)
@@ -293,7 +306,8 @@ async def get_trace(run_id: str):
         a["steps"] += 1
         a["llm_calls"] += s["step_type"] == "llm"
         a["tool_calls"] += s["step_type"] == "tool"
-        a["latency_ms"] += s["latency_ms"] or 0
+        if s["step_type"] not in ("node", "handoff"):  # these wrap other steps' time; don't count twice
+            a["latency_ms"] += s["latency_ms"] or 0
         a["prompt_tokens"] += s["prompt_tokens"]
         a["completion_tokens"] += s["completion_tokens"]
         a["cost_usd"] += s["cost_usd"]

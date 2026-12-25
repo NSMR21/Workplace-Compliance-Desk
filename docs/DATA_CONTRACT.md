@@ -21,7 +21,7 @@ Interactive OpenAPI docs are at `http://localhost:8080/docs`.
 
 | Header | Required | Rule |
 |---|---|---|
-| `X-Client-Id` | yes | `^[A-Za-z0-9_.-]{3,40}$`. Key for rate limiting and budget. |
+| `X-Client-Id` | yes | `^[A-Za-z0-9_.-]{3,40}$`. Key for rate limiting and budget. Missing or invalid: rejected and quarantined (`reason: schema`, `loc: header.X-Client-Id`). |
 | `X-Correlation-ID` | no | propagated end to end; generated if absent |
 | `X-Admin-Token` + `X-Prompt-Overrides` / `X-Retrieval-Mode` / `X-Cache-Bypass` | no | evaluation only; 403 without a valid admin token |
 
@@ -58,7 +58,7 @@ Unknown fields are rejected at every level (`extra="forbid"`).
 7. `domain_hint = maternity_benefit` with `gender = male` is rejected
 8. `domain_hint = workplace_harassment` with `employee_count = 0` is rejected
 
-**Boundary guardrails** (also quarantine): PII patterns (Aadhaar, PAN, e-mail, Indian mobile, UAN)
+**Boundary guardrails** (also quarantine): PII patterns (Aadhaar, PAN, e-mail, Indian mobile, UAN, person names)
 in free text, because only synthetic queries are accepted. Then prompt-injection and toxicity
 scores at or above threshold on any free-text field.
 

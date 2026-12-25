@@ -20,7 +20,7 @@ The most likely failure on a free tier: HTTP 429 rate limits, provider outages, 
 
 **Confirm**
 ```bash
-curl -s localhost:8001/admin/breakers
+curl -s localhost:8001/admin/breakers -H "X-Admin-Token: $ADMIN_TOKEN"
 docker compose logs llm-gateway --since 10m | grep -E "provider failed|circuit"
 ```
 The error text tells the cause apart: `HTTP 429` is a rate limit, `HTTP 401/403` is a key problem

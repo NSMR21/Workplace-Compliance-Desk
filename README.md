@@ -13,6 +13,8 @@ system never gives a legal opinion.
 
 *Mini Project 09, UE24AM342AA5 ML System Design and AgentOps.*
 
+**Contact:** Nagalapuram Sai Mukesh Reddy ([NSMR21](https://github.com/NSMR21)), saimukeshreddy.n@gmail.com
+
 | | |
 |---|---|
 | Agents | intake + research (LangGraph, tool-calling loop) in `worker`; an independent **verifier** service |
@@ -151,7 +153,7 @@ python scripts/compare_eval.py eval/results/v2.json eval/results/v1.json
 ```
 
 Use a real model for evaluation; the stub's answers are canned. Metric definitions are in
-`common/cdesk/quality.py`, and the results are in the [report](docs/REPORT.md#evaluation).
+`common/cdesk/quality.py`, and the results are in the [report](docs/REPORT.md#4-evaluation).
 
 ## 7. Load test and scaling (D6, A7)
 
@@ -168,12 +170,12 @@ docker compose up -d --scale worker=3          # then repeat with --csv results/
 
 `bash scripts/loadtest.sh` runs the whole matrix (users × worker count). It switches the caches off
 for the run and saves each Locust summary (RPS, p50, p95 per request type) to `loadtest/results/`. The results and the bottleneck analysis are in the
-[report](docs/REPORT.md#load-test).
+[report](docs/REPORT.md#6-load-test).
 
 ## 8. Development
 
 ```bash
-pip install -e common pyyaml pymupdf pytest
+pip install -c constraints.txt -e common pyyaml pymupdf pytest
 pytest -q tests                      # chunker, contract, guardrails, quality checks
 python scripts/make_dashboard.py     # regenerate the Grafana dashboard
 python scripts/export_contracts.py   # regenerate the JSON Schemas
@@ -197,6 +199,7 @@ eval/                  scenarios + batch runner + results
 loadtest/              Locust file + results
 observability/         Prometheus config, Grafana provisioning + dashboard
 docs/                  report, architecture, contracts, SLO, runbook, incident log, plan
+constraints.txt        exact versions of every Python package in the images (how to regenerate: see its header)
 ```
 
 ## 9. Configuration

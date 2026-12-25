@@ -118,11 +118,19 @@ def build_graph(d: Deps):
                 "missing_details": [str(x)[:120] for x in (parsed.get("missing_details") or [])][:6],
                 "search_hints": [str(x)[:120] for x in (parsed.get("search_hints") or [])][:4],
                 "parsed": parsed is not None}
+        # Outside gratuity, maternity benefit and workplace harassment the corpus cannot support an
+        # answer, so the research agent must not improvise one (INC-011). A domain the caller chose
+        # wins over the model's "other".
+        info["out_of_scope"] = not triggers and info["domain"] == "other" and \
+            req.get("domain_hint") in (None, "unknown", "other")
         await d.db.add_step(state["run_id"], "intake", "node", "intake_decision", output=info,
                             latency_ms=(time.perf_counter() - t0) * 1000)
         upd: dict[str, Any] = {"intake": info}
         if triggers:
             upd |= {"outcome": "escalate", "reason": "Escalation required by policy (F7): " + ", ".join(triggers)}
+        elif info["out_of_scope"]:
+            upd |= {"outcome": "escalate", "reason": "Outside the desk's scope (gratuity, maternity benefit, "
+                                                     "workplace harassment); the corpus cannot support an answer."}
         return upd
 
     def after_intake(state: RunState) -> str:

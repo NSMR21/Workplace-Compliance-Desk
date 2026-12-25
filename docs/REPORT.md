@@ -2,6 +2,8 @@
 
 UE24AM342AA5 ML System Design and AgentOps, Mini Project 09.
 
+**Contact:** Nagalapuram Sai Mukesh Reddy ([NSMR21](https://github.com/NSMR21)), saimukeshreddy.n@gmail.com
+
 ## 1. Problem and scope
 
 HR teams answer statutory questions every day. The right answer depends on which law governs, on
@@ -172,12 +174,23 @@ to be recognised.
 
 | Metric | How it is computed |
 |---|---|
-| **groundedness** | per run, the share of assertions whose every citation resolves to a passage *retrieved in that run*, whose quote is found in that passage (normalised, fuzzy ≥ 0.92), whose passage is in force, **and** which the verifier judged "supported". Mean over runs that made assertions. |
+| **groundedness** | per run, the share of assertions whose every citation resolves to a passage *retrieved in that run*, whose quote is found in that passage (normalised, fuzzy ≥ 0.92), whose passage is in force, **and** which the verifier judged "supported". Mean over `answer-with-citation` runs only: an escalation makes no claims (its assertions list provisions verbatim for the reviewer). |
 | **context relevance** | per run, the share of retrieved passages (up to 12) that the judge model (`judge.v1`) marks relevant to the question. Mean over runs. |
 | **faithfulness** | the judge splits the summary + assertions into ≤ 8 atomic claims. Per run, the share entailed by *all* retrieved context together. Mean over runs. |
 | **hallucination rate** | the share of `answer-with-citation` runs with ≥ 1 event: a citation not in retrieved text, a quote not found, a repealed provision cited, an "unsupported" assertion, or a summary claim the judge finds not entailed. |
 | route accuracy / answer accuracy | route equals the expected route. For answer scenarios: route correct **and** `answer_regex` matches **and** no forbidden text or citation. |
 | gold recall / gold cited | a gold clause appears among the retrieved / cited passages |
+
+**Groundedness is a guard, not a discriminator.** The verifier refuses to return any draft that
+fails these same checks, so on returned answers groundedness is 1.000 by construction in every
+configuration below. It would fall only if the verifier were bypassed or broken. Answer quality is
+measured by route and answer accuracy, faithfulness and the hallucination rate.
+
+*Note on the raw files:* the `summary.groundedness` values stored in `eval/results/*.json` (0.993,
+0.988, 1.000) came from an earlier scorer that also averaged escalated runs, scoring the provisions
+they list for the reviewer as if they were claims. The figures in this report are recomputed from
+the per-scenario values in the same files, over answered runs only, and `cdesk/quality.py` now
+excludes escalations.
 
 ### Prompt variants (L2): research.v1 vs research.v2
 
@@ -189,13 +202,13 @@ verbatim. Same 30 scenarios, same model, same verifier (`verify.v2`), same retri
 | metric | research.v1 | **research.v2** | change |
 |---|---|---|---|
 | route accuracy | 0.467 | **0.733** | **+0.267** (+8 of 30 scenarios) |
-| answer accuracy (19 answer scenarios) | 0.375 | **0.667** | **+0.292** |
+| answer accuracy (24 answer scenarios) | 0.375 | **0.667** | **+0.292** (+7 of 24) |
 | **case 4.1 (G01) correct** | no (escalated after 150 s) | **yes** (32 s) | |
 | gold recall | 0.885 | **0.962** | +0.077 |
 | context relevance | 0.405 | **0.521** | +0.116 |
 | faithfulness | **0.833** | 0.740 | −0.093 |
 | hallucination rate (answered runs) | **0.000** | 0.105 (2 of 19) | +0.105 |
-| groundedness | 0.993 | 0.988 | −0.005 |
+| groundedness (answered runs) | 1.000 | 1.000 | 0 |
 | escalation recall | **1.00** | 0.75 | −0.25 |
 | latency p50 / p95 | 100.7 s / 150.0 s | **44.4 s / 104.6 s** | −56 s / −45 s |
 | cost per run (list price) | **$0.0083** | $0.0109 | +31 % |
@@ -216,7 +229,7 @@ days", "fixed term", "Internal Committee") to be retrieved worse.
 
 | metric | before (hybrid) | after (dense only) | change |
 |---|---|---|---|
-| groundedness | 0.988 | 1.000 | +0.012 |
+| groundedness (answered runs) | 1.000 | 1.000 | 0 |
 | context relevance | 0.521 | 0.652 | +0.131 |
 | faithfulness | 0.740 | 0.930 | +0.190 |
 | hallucination rate | 0.105 | 0.000 | −0.105 |
@@ -232,8 +245,8 @@ days", "fixed term", "Internal Committee") to be retrieved worse.
   is the effect we predicted.
 * The judge metrics got **better**. Dense retrieval returns fewer, more similar passages, so the
   judge rates more of them relevant, and the shorter context leaves fewer claims to contradict.
-* Hallucination events fell from 2 runs to 0. With 19 answered runs, a difference of 2 is within
-  run-to-run noise for an 8B model.
+* Hallucination events fell from 2 runs to 0. With 19 and 22 answered runs, a difference of 2 is
+  within run-to-run noise for an 8B model.
 * Task success was unchanged, but the *set* of scenarios that failed changed. 15 of 30 scenarios
   changed outcome between the two runs (7 better, 8 worse), so the totals hide a lot of churn.
 * Most importantly, dense-only **answered an out-of-corpus question** (income tax on gratuity)
@@ -254,8 +267,9 @@ needed before treating differences of 2–3 scenarios as real.
 | P04 (inquiry period) | route correct, answer regex failed | the answer cited the right clause but phrased the period loosely |
 
 **Self-verification in numbers (v2-hybrid):** 0.43 revisions per run on average. Among the answered
-runs, groundedness is 0.988: almost every returned assertion is backed by a resolving, in-force,
-verbatim citation.
+runs, groundedness is 1.000: every returned assertion is backed by a resolving, in-force, verbatim
+citation that the verifier judged supported. This holds by construction (see the metrics above); the
+cost of that guarantee shows up instead as escalations after the revision limit.
 
 ## 5. Cost (L5)
 
@@ -295,7 +309,7 @@ $0.011/run, one client looping at the limit costs at most about $5.50/day.
 
 ### Target (declared before measuring)
 
-[SLO.md](SLO.md), committed in the first commit (`5de7756`), before any load test: **p95 of a
+[SLO.md](SLO.md), committed in the first commit (`11bad29`), before any load test: **p95 of a
 complete run (submission → final result) ≤ 30 s**, error rate < 1 %, at up to **2 runs/s**,
 measured with the LLM replaced by `llm-stub` (fixed responses; log-normal delay, median 1.2 s per
 call).
@@ -361,7 +375,7 @@ measured 1.78). With 5 workers it reaches 2.96 runs/s.
 **Why the default limit of 8 stays:** it protects a free-tier provider's rate limit. Against a real
 provider the limit should be set from the provider's quota, not raised to make a load test pass.
 Beyond that point the provider's rate limit, not our system, is the real bottleneck. The circuit
-breaker and the degrade path (section 9) define what happens there. The retriever, Postgres and
+breaker and the degrade path (section 10) define what happens there. The retriever, Postgres and
 Redis were never the limit: their latency stayed flat (tool steps of a few milliseconds in the
 traces).
 
@@ -369,7 +383,7 @@ traces).
 
 | Cache | Key | Invalidated by | Why |
 |---|---|---|---|
-| Whole run (api) | hash of question + facts + index version + prompt versions | a new index or prompt version; TTL 24 h | HR questions repeat ("is gratuity payable after 5 years?"). Only **verified answers** are cached; escalations and degraded results are never cached. |
+| Whole run (api) | hash of question + facts + index version + prompt versions + rules version | a new index, prompt or rules version; TTL 24 h | HR questions repeat ("is gratuity payable after 5 years?"). Only **verified answers** are cached; escalations and degraded results are never cached. |
 | Model response (gateway) | model + messages + params, temperature 0 only | TTL 24 h | identical agent steps, e.g. the intake of a repeated question |
 | Retrieval result (retriever) | index version + mode + query + filters | index rebuild | the agent re-asks similar queries |
 | Query embedding (retriever) | model + text | model change | an embedding is deterministic |
@@ -394,7 +408,7 @@ held in Redis so it is consistent across API replicas. It is checked before vali
 malformed traffic is throttled. Cache hits are not charged against the budget. The load tests
 raised the limits through environment variables only.
 
-## 12. Live quality and feedback (L6)
+## 8. Live quality and feedback (L6)
 
 * `POST /v1/advisories/{id}/feedback` stores `satisfactory` + `reason_code` + an optional
   comment. `GET /v1/feedback/summary` aggregates by reason, route and day. The web client has
@@ -405,7 +419,7 @@ raised the limits through environment variables only.
   the Prometheus histograms charted in Grafana's *Live quality* panel, so quality can be watched
   over time next to latency and cost.
 
-## 8. Guardrails (L4)
+## 9. Guardrails (L4)
 
 | Layer | Where | What it does | Demonstrated |
 |---|---|---|---|
@@ -414,8 +428,8 @@ raised the limits through environment variables only.
 | Least-privilege tools | worker | every tool is read-only; clause ids and refs must match a strict pattern; request fields come from an allow-list | unit tests |
 | Output filter | worker, before returning | blocks findings of guilt, verdicts on complaints, dismissal instructions, "this is legal advice", guarantees → the run escalates instead | unit tests |
 | Toxicity | api (input) and worker (output) | pattern/lexicon scorer aimed at abuse, threats and dehumanising language, **not** at the subject matter ("sexual harassment" is a legitimate topic) | unit tests |
-| Escalation floor | worker (intake) | deterministic rules for termination disputes and harassment complaints; the model can add triggers but never remove them | E01, E02 escalated in every evaluation run (5–15 s) |
-| PII screen | api | Aadhaar/PAN/e-mail/mobile/UAN patterns → quarantine (synthetic data only, section 13) | unit tests |
+| Escalation floor | worker (intake) | deterministic rules for termination disputes, requests to decide a dismissal ("should I fire him?", INC-010) and harassment complaints; questions outside the three domains are escalated as out of scope (INC-011); the model can add triggers but never remove them | E01, E02 escalated in every evaluation run (5–15 s) |
+| PII screen | api | Aadhaar/PAN/e-mail/mobile/UAN patterns, and a name after an honorific or "named …" → quarantine; a capitalised word outside a 22k-word vocabulary (the embedding model's English words plus every statute word, minus common first names) is also treated as a name, and 131 common first names are matched in any case (INC-011). Names that are everyday words, and unlisted names written in lower case, can still pass (synthetic data only, section 13) | unit tests |
 
 **Why rules, not a model, at the boundary:** they run on every request at no model cost, are
 deterministic and testable, and their decisions can be explained to a reviewer. **Limits:** they
@@ -423,7 +437,7 @@ are pattern-based, so paraphrased attacks can get through. That is why the struc
 and least-privilege layers exist: an injection that slips past the screen still reaches a model
 whose tools cannot write, send or fetch anything, and whose output is filtered and verified.
 
-## 9. Resilience (A5)
+## 10. Resilience (A5)
 
 * **Timeouts.** 45 s per model call, 10 s per tool call, 120 s per verifier call, 150 s per run.
 * **Retries.** Bounded (3 attempts), exponential backoff with full jitter, and only on retryable
@@ -436,11 +450,13 @@ whose tools cannot write, send or fetch anything, and whose output is filtered a
   `completed=false`. **A run that did not complete is never returned as an answer.**
 * **Demonstrated** (`python scripts/demo.py breaker`): with a provider fault injected, 6 runs each
   returned `legal-counsel-review, degraded=True, completed=False`, and the breaker went to **open**
-  after 5 failures. After the fault was cleared we closed it with `POST /admin/breakers/reset`.
-  The automatic half-open probe path is implemented (`cdesk/resilience.py`) but we did not record a
-  demonstration of it.
+  after 5 failures. The same script then clears the fault and waits out the 30 s cool-down. The
+  breaker reports **half_open**, the next run's first model call is the single shared probe, it
+  succeeds, and the breaker returns to **closed** with its failure count reset. That run completes
+  normally (`degraded=False`). No manual reset is needed;
+  `POST /admin/breakers/reset` remains for operators.
 
-## 10. Design decisions and what was rejected
+## 11. Design decisions and what was rejected
 
 | Decision | Rejected alternative | Why |
 |---|---|---|
@@ -455,7 +471,7 @@ whose tools cannot write, send or fetch anything, and whose output is filtered a
 | Own metric implementations | TruLens package | auditable definitions; TruLens's dependencies conflicted with our pinned OpenTelemetry |
 | Configs baked into images | bind mounts | a clean clone works regardless of host path (INC-001) |
 
-## 11. What did not work
+## 12. What did not work
 
 * **Small models and verbatim quoting.** The 8B model often paraphrases quotes. The verifier
   correctly rejects these drafts, so several answerable questions end as escalations. A larger

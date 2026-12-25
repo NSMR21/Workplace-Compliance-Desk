@@ -5,8 +5,12 @@ Definitions (TruLens-equivalent feedback functions, computed by us so every numb
   groundedness       Per run: share of assertions that are grounded. An assertion is grounded iff
                      every citation (a) resolves to a passage retrieved in this run, (b) its quote is
                      found in that passage text, (c) the passage is in force, and (d) the verifier's
-                     entailment judgement for the assertion is "supported". Runs with no assertions
-                     (escalations) are excluded from the mean.
+                     entailment judgement for the assertion is "supported". Only answer-with-citation
+                     runs are scored: an escalation or a detail request makes no claims (its
+                     "assertions" list provisions verbatim for the reviewer), so it is excluded
+                     from the mean. On returned answers this is 1.0 by construction, because the
+                     verifier refuses any draft that fails these same checks: it guards the
+                     verifier rather than measuring answer quality.
   context_relevance  Per run: share of retrieved passages judged relevant to the question by the
                      judge model (TruLens "context relevance"). Falls back to lexical overlap if the
                      judge is unavailable (flagged in the output).
@@ -84,7 +88,10 @@ async def score_run(question: str, result: dict, retrieved: dict[str, dict],
     """Compute the four metrics for one run. ``judge(question, answer, passages)`` returns the
     judge prompt's JSON or None."""
     assertions = result.get("assertions") or []
-    checks = citation_checks(assertions, retrieved)
+    # Only an answer makes claims. Scoring an escalation's reviewer list would inflate groundedness,
+    # and its indices would be matched against the verifier's entailment of an earlier draft.
+    claimed = assertions if result.get("route") == "answer-with-citation" else []
+    checks = citation_checks(claimed, retrieved)
     entail = {e.get("index"): e.get("verdict") for e in
               (((result.get("verification") or {}).get("checks") or {}).get("entailment") or [])
               if isinstance(e, dict)}

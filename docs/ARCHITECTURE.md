@@ -152,7 +152,7 @@ Hand-offs are explicit state:
 
 ## Data and retrieval design (L1)
 
-See [REPORT.md](REPORT.md#chunking-and-embedding). In short: chunks follow the statute's own
+See [REPORT.md](REPORT.md#3-chunking-and-embedding-l1). In short: chunks follow the statute's own
 structure (section, sub-section, proviso, Explanation). Each chunk carries a citable `clause_id`,
 its parent, its legal status and a context header that repeats the rule a proviso qualifies.
 Retrieval is hybrid: dense embeddings plus BM25, fused with reciprocal-rank fusion. Repealed text

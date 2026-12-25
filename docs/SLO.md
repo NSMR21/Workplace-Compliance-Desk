@@ -2,7 +2,7 @@
 
 **Declared on 2026-10-22, before any load test was run.** The git history shows this file
 committed before `loadtest/results/` contains anything. The target was not changed after the
-results were seen. The results and the analysis are in [REPORT.md](REPORT.md#load-test).
+results were seen. The results and the analysis are in [REPORT.md](REPORT.md#6-load-test).
 
 ## Objective
 

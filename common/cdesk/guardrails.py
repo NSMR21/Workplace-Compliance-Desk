@@ -21,6 +21,7 @@ no model call), deterministic (testable, explainable to a reviewer) and conserva
 from __future__ import annotations
 
 import base64
+import hashlib
 import re
 from dataclasses import dataclass, field
 
@@ -138,6 +139,15 @@ ESCALATION_RULES: list[tuple[str, re.Pattern]] = [
         r"\b(wrongful(ly)?|unfair(ly)?|illegal(ly)?|unlawful(ly)?)\s+(terminat|dismiss|fir)\w*|"
         r"\b(challenge|contest|dispute|disputing|sue|suing)\w*\b[^.]{0,60}\b(terminat|dismiss|fir|sack)\w*|"
         r"\b(terminat|dismiss|fir|sack)\w*\b[^.]{0,60}\b(dispute|challenge|contest|court|tribunal|lawsuit|reinstat)\w*", re.I)),
+    # Deciding whether to dismiss a particular person is a determination the desk may not make. A
+    # general question ("can an employer dismiss a woman during maternity leave?") stays answerable:
+    # the rule needs a first-person decision or a specific person.
+    ("termination_decision", re.compile(
+        r"\b(should|shall|can|could|may|must)\s+(i|we)\s+(fire|terminate|dismiss|sack|suspend|let\s+\w+\s+go)\b|"
+        r"\b(i|we)\s+(want|plan|intend|wish|would\s+like|am\s+going|are\s+going|'m\s+going|'re\s+going)\s+to\s+"
+        r"(fire|terminate|dismiss|sack|let\s+\w+\s+go)\b|"
+        r"\b(i|we)\s+(am|are|'m|'re)\s+(planning|thinking\s+of|considering)\s+(to\s+)?(fir|terminat|dismiss|sack)\w*|"
+        r"\b(fire|terminate|dismiss|sack)\s+(him|her|them|this\s+(employee|worker|person))\b", re.I)),
     ("harassment_complaint", re.compile(
         r"\b(filed|made|lodged|raised|submitted|reported|received)\s+(a\s+|an\s+)?(formal\s+|written\s+)?"
         r"(complaint|allegation)s?\b[^.]{0,80}\b(harass|touch|assault|grop|stalk|misconduct|abuse|molest)\w*|"
@@ -149,3 +159,14 @@ ESCALATION_RULES: list[tuple[str, re.Pattern]] = [
 
 def escalation_triggers(text: str) -> list[str]:
     return [name for name, pat in ESCALATION_RULES if pat.search(text or "")]
+
+
+# ---------------------------------------------------------------- rules version --------------
+# Part of the whole-run cache key, so a cached answer is never served after the rules that produced
+# it change (INC-010). The patterns above are hashed automatically; bump POLICY_VERSION when a
+# routing rule elsewhere changes (e.g. the scope rule in worker/graph.py).
+POLICY_VERSION = "2026-10-28.1"
+RULES_VERSION = hashlib.sha256("|".join(
+    [POLICY_VERSION]
+    + [p.pattern for _, _, p in _INJECTION_RULES + _TOXIC_RULES]
+    + [p.pattern for _, p in _FORBIDDEN_OUTPUT + ESCALATION_RULES]).encode()).hexdigest()[:12]

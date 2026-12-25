@@ -5,10 +5,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_
 WORKDIR /app
 # CPU-only torch keeps the image ~1 GB smaller than the default CUDA wheel.
 RUN pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+COPY constraints.txt /app/constraints.txt
 COPY services/retriever/requirements.txt /app/requirements.txt
-RUN pip install -r /app/requirements.txt
+RUN pip install -c /app/constraints.txt -r /app/requirements.txt
 COPY common /app/common
-RUN pip install /app/common
+RUN pip install -c /app/constraints.txt /app/common
 COPY services/retriever/retriever /app/retriever
 COPY corpus /app/corpus
 RUN useradd --uid 10001 --create-home app && mkdir -p /data /models && chown -R app /data /models

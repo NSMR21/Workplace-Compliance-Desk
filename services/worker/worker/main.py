@@ -206,7 +206,7 @@ async def execute(run_id: str, fields: dict) -> None:
     RUN_COST.inc(totals["cost_usd"])
     intake_ok = bool(final.get("intake", {}).get("parsed"))
     AGENT_TASKS.labels("intake", "success" if intake_ok else "failure").inc()
-    if final.get("intake") and not final["intake"].get("triggers"):
+    if final.get("intake") and not final["intake"].get("triggers") and not final["intake"].get("out_of_scope"):
         research_ok = outcome in ("answered", "need_detail") or (outcome == "escalated" and final.get("draft") is not None)
         AGENT_TASKS.labels("research", "success" if research_ok else "failure").inc()
     AGENT_TASKS.labels("orchestrator", "success" if result["completed"] else "failure").inc()

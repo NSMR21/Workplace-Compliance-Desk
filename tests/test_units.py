@@ -3,7 +3,9 @@
     pip install -e common pyyaml pymupdf pytest && pytest -q tests
 (or inside a container: docker compose run --rm --entrypoint "" worker python -m pytest ... )
 """
+import asyncio
 import datetime as dt
+import re
 import sys
 from pathlib import Path
 
@@ -15,7 +17,7 @@ sys.path.insert(0, str(ROOT / "common"))
 sys.path.insert(0, str(ROOT / "services" / "retriever"))
 
 from cdesk.guardrails import escalation_triggers, filter_output, injection_score, toxicity_score  # noqa: E402
-from cdesk.quality import citation_checks, quote_in  # noqa: E402
+from cdesk.quality import citation_checks, quote_in, score_run  # noqa: E402
 from cdesk.schemas import AdvisoryRequest, cross_field_errors, pii_errors  # noqa: E402
 
 
@@ -116,6 +118,40 @@ def test_output_filter():
 def test_escalation_triggers():
     assert "harassment_complaint" in escalation_triggers("A woman employee has filed a complaint alleging harassment by her manager")
     assert "termination_dispute" in escalation_triggers("He is challenging the termination before the labour court")
+    # asking the desk to decide a dismissal escalates; a general statutory question does not
+    assert escalation_triggers("An employee has been not attending the office meetings. Should i fire him?") == ["termination_decision"]
+    assert "termination_decision" in escalation_triggers("We are considering dismissing her for poor performance")
+    assert escalation_triggers("Can an employer dismiss a woman during her maternity leave?") == []
+    assert escalation_triggers("Is gratuity payable if the employer terminates the employment after six years?") == []
+
+
+def test_person_names_screened():
+    assert [e["type"] for e in pii_errors("Mr. Nivas has not attended the office meetings", "question")] == ["pii"]
+    assert pii_errors("An employee named Nivas resigned after six years of service", "question")
+    assert pii_errors("An employee has not attended the office meetings for a month", "question") == []
+    assert pii_errors("Who heads the Internal Committee under the POSH Act?", "question") == []
+    # bare names are caught by the vocabulary check, including common names the dictionary knows
+    for q in ["Sreeram resigns after 2 years. Should he get the gratuity?",
+              "Nivas is not been attending to official meeting.",
+              "Ravi joined in 2021 and left last month. Is gratuity payable?",
+              "sreeram resigned after 2 years, is gratuity payable?"]:
+        assert pii_errors(q, "question"), q
+    # ordinary capitalised words and places are not names
+    assert pii_errors("Under the Code on Social Security, is gratuity payable in Bengaluru after five years?",
+                      "question") == []
+
+
+def test_no_eval_or_example_question_is_mistaken_for_a_name():
+    scenarios = yaml.safe_load((ROOT / "eval/scenarios.yaml").read_text(encoding="utf-8"))
+    questions = [s["question"] for s in (scenarios["scenarios"] if isinstance(scenarios, dict) else scenarios)]
+    page = (ROOT / "services/api/app/static/index.html").read_text(encoding="utf-8")
+    questions += re.findall(r'question: "([^"]+)"', page)
+    assert [q for q in questions if pii_errors(q, "question")] == []
+
+
+def test_rules_version_is_part_of_the_cache_key():
+    from cdesk.guardrails import RULES_VERSION
+    assert len(RULES_VERSION) == 12 and int(RULES_VERSION, 16) >= 0
     assert escalation_triggers("Who heads the Internal Complaints Committee?") == []
     # general obligation questions about complaints are NOT complaints
     assert escalation_triggers("Within what time must a complaint of sexual harassment be made to the Internal Committee?") == []
@@ -136,6 +172,18 @@ def test_citation_checks():
                            {"text": "y", "citations": [{"clause_id": "B:s2", "quote": "old repealed rule"}]},
                            {"text": "z", "citations": [{"clause_id": "C:s3", "quote": "anything"}]}], retrieved)
     assert [r["ok"] for r in res] == [True, False, False]
+
+
+def test_groundedness_scores_answers_only():
+    passage = {"A:s1": {"text": "the employer shall pay gratuity", "status": "in_force"}}
+    cited = [{"text": "x", "citations": [{"clause_id": "A:s1", "quote": "employer shall pay gratuity"}]}]
+    answer = asyncio.run(score_run("q", {"route": "answer-with-citation", "assertions": cited}, passage, None))
+    assert answer["groundedness"] == 1.0
+    # an escalation's reviewer list is not a claim, even when its quote does not match
+    reviewer = [{"text": "Provision identified for the reviewer.",
+                 "citations": [{"clause_id": "A:s1", "quote": "text that is not in the passage"}]}]
+    esc = asyncio.run(score_run("q", {"route": "legal-counsel-review", "assertions": reviewer}, passage, None))
+    assert esc["groundedness"] is None and not esc["hallucination"]
 
 
 # ------------------------------------------------------------------ fact matching ---------------

@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 from enum import Enum
+from importlib import resources
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
@@ -167,13 +168,45 @@ _PII_PATTERNS = {
     "email_address": re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"),
     "phone_number": re.compile(r"(?<!\d)(?:\+91[\s-]?)?[6-9]\d{9}(?!\d)"),
     "uan_number": re.compile(r"\bUAN[\s:#-]*\d{12}\b", re.I),
+    # A name after an honorific or "named ..." (case-sensitive): also catches names that are everyday
+    # words ("Mr. Mark ..."), which the vocabulary check below lets through.
+    "person_name": re.compile(r"\b(?:Mr|Mrs|Ms|Miss|Dr|Shri|Smt|Sri)\.?\s+[A-Z][a-z]+|\bnamed\s+[A-Z][a-z]+"
+                              r"|\bname\s+is\s+[A-Z][a-z]+"),
 }
+
+# A capitalised word that is not ordinary vocabulary is treated as a person's name (INC-011). The list
+# (scripts/build_wordlist.py) is the embedding model's English words plus every word in the statutes
+# and the evaluation questions, minus common first names; those first names are also matched in lower
+# case. Other names written in lower case, and names that are everyday words ("Mark", "Hope"), pass.
+def _word_set(filename: str) -> frozenset[str]:
+    try:
+        return frozenset((resources.files("cdesk") / filename).read_text(encoding="utf-8").split())
+    except (FileNotFoundError, ModuleNotFoundError):
+        return frozenset()  # list missing: skip that check rather than reject every capitalised word
+
+
+_WORDS = _word_set("wordlist.txt")
+_FIRST_NAMES = _word_set("first_names.txt")
+_CAPITALISED = re.compile(r"\b[A-Z][a-z]{2,}\b")
+_TOKEN = re.compile(r"[A-Za-z]{2,}")
+
+
+def name_like_words(text: str) -> list[str]:
+    found = [w for w in _CAPITALISED.findall(text or "") if _WORDS and w.lower() not in _WORDS]
+    found += [w for w in _TOKEN.findall(text or "") if w.lower() in _FIRST_NAMES]
+    return list(dict.fromkeys(found))
 
 
 def pii_errors(text: str, loc: str) -> list[dict]:
-    return [{"loc": loc, "msg": f"contains what looks like a {k.replace('_', ' ')}; only synthetic, "
+    errs = [{"loc": loc, "msg": f"contains what looks like a {k.replace('_', ' ')}; only synthetic, "
                                 f"de-identified questions are accepted", "type": "pii"}
             for k, p in _PII_PATTERNS.items() if p.search(text)]
+    names = name_like_words(text)
+    if names and not _PII_PATTERNS["person_name"].search(text):
+        errs.append({"loc": loc, "type": "pii",
+                     "msg": f"contains what looks like a person's name ({', '.join(names[:3])}); refer to people "
+                            f"generically (e.g. 'an employee'): only synthetic, de-identified questions are accepted"})
+    return errs
 
 
 # --- Responses ---------------------------------------------------------------------------------

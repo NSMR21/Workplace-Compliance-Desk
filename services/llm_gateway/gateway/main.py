@@ -269,7 +269,8 @@ async def set_fault(f: Fault, x_admin_token: str = Header("")):
 
 
 @app.get("/admin/breakers")
-async def breakers():
+async def breakers(x_admin_token: str = Header("")):
+    _admin(x_admin_token)
     return {"breakers": [await p.breaker.snapshot() for p in G.providers],
             "faults": {p.name: await _fault(p.name) for p in G.providers}}
 

@@ -5,6 +5,8 @@ taken, every decision with its reason, and every problem we hit with how it was 
 formal deliverables see [README.md](README.md) (how to run), [docs/REPORT.md](docs/REPORT.md) (the
 report) and [docs/INCIDENT_LOG.md](docs/INCIDENT_LOG.md) (incident write-ups).
 
+**Contact:** Nagalapuram Sai Mukesh Reddy ([NSMR21](https://github.com/NSMR21)), saimukeshreddy.n@gmail.com
+
 ---
 
 ## 0. Starting point
@@ -228,7 +230,7 @@ That one trace shows demonstration items 6 (self-verification catching a bad dra
 | answer accuracy | **0.667** | 0.375 | 0.667 |
 | case 4.1 correct | **yes** | no | yes |
 | gold recall | **0.962** | 0.885 | 0.923 |
-| groundedness | 0.988 | 0.993 | 1.000 |
+| groundedness (answered runs) | 1.000 | 1.000 | 1.000 |
 | context relevance | 0.521 | 0.405 | 0.652 |
 | faithfulness | 0.740 | 0.833 | 0.930 |
 | hallucination rate | 0.105 | 0.000 | 0.000 |

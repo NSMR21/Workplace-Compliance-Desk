@@ -2,10 +2,11 @@
 FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
+COPY constraints.txt /app/constraints.txt
 COPY common /app/common
-RUN pip install /app/common
+RUN pip install -c /app/constraints.txt /app/common
 COPY services/llm_gateway/requirements.txt /app/requirements.txt
-RUN pip install -r /app/requirements.txt
+RUN pip install -c /app/constraints.txt -r /app/requirements.txt
 
 COPY services/llm_gateway/gateway /app/gateway
 RUN useradd --uid 10001 --no-create-home app
